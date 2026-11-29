@@ -33,11 +33,28 @@ this one is exactly what `create-react-router` generated, including its
 `README.md` and the `.agents/` directory it adds. Later commits record every
 change made to them.
 
+## Pages added from Clerk's guides
+
+The quickstart ends with a header that signs users in and out. Its "next
+steps" guides add the pages an app usually has next, and the second commit
+follows two of them, fetched the same day:
+
+| Guide | File | What was written |
+| --- | --- | --- |
+| [Read user data](https://clerk.com/docs/react-router/guides/users/reading), _Server data loading_ | `app/routes/profile.tsx` | The guide's code block: a loader that calls `getAuth()`, redirects a signed-out visitor to `/sign-in`, and loads the user with `clerkClient()` |
+| [Read user data](https://clerk.com/docs/react-router/guides/users/reading), _`useUser()`_ | `app/routes/home.tsx` | The guide's code block, replacing the generated home page |
+| [Build your own sign-in-or-up page](https://clerk.com/docs/react-router/guides/development/custom-sign-in-or-up-page) | `app/routes/sign-in.tsx`, `app/routes.ts` | The guide's two code blocks. The profile page's redirect needs this page to exist |
+
+One line is not from a guide: the `profile` entry in `app/routes.ts`, which
+the first guide leaves to the reader. The second guide's `.env` settings
+(`CLERK_SIGN_IN_URL` and the two fallback redirects) are not committed, like
+the keys.
+
 ## Licenses
 
 - `create-react-router`, which generated the app, is published under the MIT
   license (https://github.com/remix-run/react-router). The template it
   downloads comes from https://github.com/remix-run/react-router-templates
   (`default`, at `338a991a4c4d2474ea8d3699cfcd5a77a27c9424` on the day above).
-- The contents of `app/root.tsx` are the code block from step 5 of Clerk's
-  quickstart, a page of Clerk's public documentation.
+- The contents of `app/root.tsx`, and of the files in the table above, are
+  code blocks from Clerk's public documentation.
