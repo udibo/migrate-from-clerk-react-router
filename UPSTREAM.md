@@ -1,0 +1,43 @@
+# Upstream
+
+The app in this commit is what Clerk's
+[React Router quickstart](https://clerk.com/docs/react-router/getting-started/quickstart)
+produces when its manual steps are followed as published. It was rebuilt from
+the documentation, not copied from a repository.
+
+- Source: https://clerk.com/docs/react-router/getting-started/quickstart
+  (the manual steps, also served as
+  https://clerk.com/docs/react-router/getting-started/quickstart.md?manual=1).
+- Fetched: 2026-11-29.
+- Not used: Clerk's `clerk/clerk-react-router-quickstart` repository. It has
+  no license, so none of its files were opened, copied or adapted.
+- Not used: the `clerk init` command the same page offers as an alternative.
+  The manual steps say exactly what each file contains.
+
+## What the steps produced
+
+| Quickstart step | What was run or written | Result |
+| --- | --- | --- |
+| 1. Create a new React app using React Router | `npm create react-router@latest clerk-react-router` | `create-react-router` 8.5.3 wrote every file here except this one, with React Router 8.5.3 and React 19.3.1 |
+| 2. Install `@clerk/react-router` | `npm install @clerk/react-router` | `@clerk/react-router` 3.7.11 (with `@clerk/backend` 3.33.1, `@clerk/react` 6.19.7 and `@clerk/shared` 4.50.0) in `package.json` and `package-lock.json` |
+| 3. Set your Clerk API keys | Nothing committed | The keys go in `.env`, which the generated `.gitignore` ignores |
+| 4. Add `clerkMiddleware()` and `rootAuthLoader()` | Superseded by step 5, which replaces the same file | |
+| 5. Add `<ClerkProvider>` and Clerk components | `app/root.tsx` replaced with the step's code block, as published | `app/root.tsx` |
+| 6–7. Run the project, create a user | Nothing to commit | |
+
+The quickstart asks for the `v8_middleware` future flag only on React Router
+v7. The generated app is on v8, so `react-router.config.ts` is as generated.
+
+Every file other than `app/root.tsx`, `package.json`, `package-lock.json` and
+this one is exactly what `create-react-router` generated, including its
+`README.md` and the `.agents/` directory it adds. Later commits record every
+change made to them.
+
+## Licenses
+
+- `create-react-router`, which generated the app, is published under the MIT
+  license (https://github.com/remix-run/react-router). The template it
+  downloads comes from https://github.com/remix-run/react-router-templates
+  (`default`, at `338a991a4c4d2474ea8d3699cfcd5a77a27c9424` on the day above).
+- The contents of `app/root.tsx` are the code block from step 5 of Clerk's
+  quickstart, a page of Clerk's public documentation.
