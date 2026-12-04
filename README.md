@@ -194,7 +194,7 @@ each step typed.
 
 | Step | `@udibo/oauth2` | Clerk | Node.js | Last live run |
 | --- | --- | --- | --- | --- |
-| 0 | not used | `@clerk/react-router` 3.7.11, `@clerk/clerk-js` 6.48.1, Frontend API version 2026-11-18 | 22, 24 (CI); 26 (locally) | 2026-11-29, locally against a temporary keyless instance: the setup and all 8 tests passed. No scheduled run yet |
+| 0 | not used | `@clerk/react-router` 3.7.11, `@clerk/clerk-js` 6.50.1 (served by the instance), Frontend API version 2026-11-18 | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47268488780) against the synthetic development instance: the setup and all 8 tests passed |
 
 ## The generated README
 
