@@ -8,8 +8,8 @@ name: Live instance
 # The weekly run (Mondays) and a manual run test what package.json pins. On
 # the other days the job runs only once the app depends on @udibo/oauth2 and
 # npm names a newer release that has not yet passed here, and tests that
-# release. Step 0 does not depend on it, so until step 1 the daily run has
-# nothing to test.
+# release. The test server registers a Clerk OAuth application for each run
+# with the Secret Key and deletes it afterwards, so no third secret is needed.
 
 on:
   workflow_dispatch:
