@@ -26,5 +26,5 @@ export const bff = new HonoBff({
   sessionStore: new MemorySessionStore(),
   authRequestStorage: new MemoryAuthRequestStorageFactory(),
   defaultReturnTo: '/',
-  cookie: { secure: appOrigin.startsWith('https:') },
+  cookie: { secure: appOrigin.startsWith('https:'), sameSite: 'Lax' },
 })

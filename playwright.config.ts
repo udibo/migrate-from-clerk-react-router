@@ -45,6 +45,7 @@ export default defineConfig({
         },
         reuseExistingServer: false,
         gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
+        stdout: "pipe",
         timeout: 120_000,
       }
     : undefined,

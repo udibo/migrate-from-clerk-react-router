@@ -151,7 +151,7 @@ test("signing in sets an opaque HttpOnly session cookie; the tokens stay on the 
 
   const cookies = await context.cookies(APP);
   const session = cookies.find((cookie) => cookie.name === SESSION_COOKIE)!;
-  expect({ httpOnly: session.httpOnly, sameSite: session.sameSite }).toEqual({ httpOnly: true, sameSite: "Strict" });
+  expect({ httpOnly: session.httpOnly, sameSite: session.sameSite }).toEqual({ httpOnly: true, sameSite: "Lax" });
   expect(session.value.split(".")).not.toHaveLength(3);
   expect(cookies.map(({ name }) => name).filter((name) => name.startsWith("__session"))).toEqual([]);
 
