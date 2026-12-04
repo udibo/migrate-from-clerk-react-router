@@ -9,7 +9,7 @@ export function testUserPassword(): string {
   return createHmac("sha256", process.env.CLERK_SECRET_KEY!).update(TEST_USER_EMAIL).digest("base64url");
 }
 
-async function backend(method: string, path: string, body?: unknown): Promise<Response> {
+export async function backend(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(`${BACKEND_API}${path}`, {
     method,
     headers: {
@@ -20,7 +20,7 @@ async function backend(method: string, path: string, body?: unknown): Promise<Re
   });
 }
 
-async function expectOk(response: Response, action: string): Promise<void> {
+export async function expectOk(response: Response, action: string): Promise<void> {
   if (response.ok) return;
   const { errors } = (await response.json().catch(() => ({}))) as { errors?: { code: string; message: string }[] };
   const reasons = errors?.map((error) => `${error.code}: ${error.message}`).join("; ") ?? "no error body";

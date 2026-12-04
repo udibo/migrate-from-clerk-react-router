@@ -1,22 +1,20 @@
 import { redirect } from 'react-router'
-import { clerkClient, getAuth } from '@clerk/react-router/server'
+import { sessionContext } from '../session'
 import type { Route } from './+types/profile'
 
-export async function loader(args: Route.LoaderArgs) {
-  // Use `getAuth()` to access `isAuthenticated` and the user's ID
-  const { isAuthenticated, userId } = await getAuth(args)
+export function loader({ context, request }: Route.LoaderArgs) {
+  const { isAuthenticated, user } = context.get(sessionContext)
 
-  // Protect the route by checking if the user is signed in
-  if (!isAuthenticated) {
-    return redirect('/sign-in?redirect_url=' + args.request.url)
+  if (!isAuthenticated || !user) {
+    const { pathname, search } = new URL(request.url)
+    return redirect(`/auth/login?return_to=${encodeURIComponent(pathname + search)}`)
   }
 
-  // Get the user's full `Backend User` object
-  const user = await clerkClient(args).users.getUser(userId)
+  return { user }
+}
 
-  return {
-    user: JSON.stringify(user),
-  }
+export function headers() {
+  return { 'Cache-Control': 'private, no-store' }
 }
 
 export default function Profile({ loaderData }: Route.ComponentProps) {

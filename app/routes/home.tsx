@@ -1,13 +1,11 @@
-import { useUser } from '@clerk/react-router'
+import { useOAuth2 } from '@udibo/oauth2/react'
 
 export default function Home() {
-  const { isSignedIn, user, isLoaded } = useUser()
+  const { isAuthenticated, user, isLoading } = useOAuth2()
 
-  // Handle loading state
-  if (!isLoaded) return <div>Loading...</div>
+  if (isLoading) return <div>Loading...</div>
 
-  // Protect the page from unauthenticated users
-  if (!isSignedIn) return <div>Sign in to view this page</div>
+  if (!isAuthenticated || !user) return <div>Sign in to view this page</div>
 
-  return <div>Hello {user.id}!</div>
+  return <div>Hello {String(user.sub)}!</div>
 }

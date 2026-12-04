@@ -1,13 +1,20 @@
-import { ClerkProvider, SignInButton, SignUpButton, Show, UserButton } from '@clerk/react-router'
+import { useState } from 'react'
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
-import { clerkMiddleware, rootAuthLoader } from '@clerk/react-router/server'
+import { BffClient } from '@udibo/oauth2/client'
+import { OAuth2Provider, useOAuth2 } from '@udibo/oauth2/react'
 
 import type { Route } from './+types/root'
 import stylesheet from './app.css?url'
+import { sessionContext } from './session'
 
-export const middleware: Route.MiddlewareFunction[] = [clerkMiddleware()]
+export const loader = ({ context }: Route.LoaderArgs) => ({
+  session: context.get(sessionContext),
+  accountUrl: process.env.ACCOUNT_URL ?? null,
+})
 
-export const loader = (args: Route.LoaderArgs) => rootAuthLoader(args)
+export function headers() {
+  return { 'Cache-Control': 'private, no-store' }
+}
 
 export const links: Route.LinksFunction = () => [
   { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
@@ -41,22 +48,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
   )
 }
 
-// Pull in the `loaderData` from the `rootAuthLoader()` function
-export default function App({ loaderData }: Route.ComponentProps) {
+function AuthStatus({ accountUrl }: { accountUrl: string | null }) {
+  const { isAuthenticated, user, login, logout } = useOAuth2()
+
+  if (!isAuthenticated) {
+    return (
+      <button type="button" onClick={() => login({ returnTo: location.pathname + location.search })}>
+        Sign in
+      </button>
+    )
+  }
+
   return (
-    // Pass the `loaderData` to the `<ClerkProvider>` component
-    <ClerkProvider loaderData={loaderData}>
-      <header className="flex items-center justify-center py-8 px-4">
-        <Show when="signed-out">
-          <SignInButton />
-          <SignUpButton />
-        </Show>
-        <Show when="signed-in">
-          <UserButton />
-        </Show>
+    <>
+      <span>{String(user?.email ?? user?.sub ?? '')}</span>
+      {accountUrl && <a href={accountUrl}>Manage account</a>}
+      <button type="button" onClick={() => logout({ returnTo: '/' })}>
+        Sign out
+      </button>
+    </>
+  )
+}
+
+export default function App({ loaderData }: Route.ComponentProps) {
+  const [client] = useState(() => new BffClient())
+  return (
+    <OAuth2Provider client={client} initialState={loaderData.session}>
+      <header className="flex items-center justify-center gap-4 py-8 px-4">
+        <AuthStatus accountUrl={loaderData.accountUrl} />
       </header>
       <Outlet />
-    </ClerkProvider>
+    </OAuth2Provider>
   )
 }
 
