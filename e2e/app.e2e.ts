@@ -140,7 +140,7 @@ test("signing in from the profile page returns to it and shows the user's ID tok
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
 });
 
-test("signing in sets an opaque HttpOnly session cookie; the tokens stay on the server", async ({
+test("signing in sets an opaque HttpOnly session cookie; the tokens stay on the server, and the session probe asks for a CSRF header", async ({
   page,
   context,
   request,
@@ -155,7 +155,11 @@ test("signing in sets an opaque HttpOnly session cookie; the tokens stay on the 
   expect(session.value.split(".")).not.toHaveLength(3);
   expect(cookies.map(({ name }) => name).filter((name) => name.startsWith("__session"))).toEqual([]);
 
-  const probe = await page.evaluate(() => fetch("/auth/session").then((response) => response.text()));
+  const unmarked = await page.evaluate(() => fetch("/auth/session").then((response) => response.status));
+  expect(unmarked).toBe(403);
+  const probe = await page.evaluate(() =>
+    fetch("/auth/session", { headers: { "x-csrf": "1" } }).then((response) => response.text()),
+  );
   expect(JSON.parse(probe)).toMatchObject({ isAuthenticated: true, user: { sub: user.sub, email: TEST_USER_EMAIL } });
   expect(probe).not.toMatch(/access_?token|refresh_?token|id_?token/i);
 
