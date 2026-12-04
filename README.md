@@ -13,7 +13,7 @@ exactly what that step changes.
 | Tag | What the app signs in with |
 | --- | --- |
 | `step-0-upstream` | The quickstart app: `@clerk/react-router` and Clerk _(not yet published)_ |
-| `step-1-udibo-package` | `@udibo/oauth2`, still against Clerk _(not yet published)_ |
+| `step-1-udibo-package` | `@udibo/oauth2`, still against Clerk |
 | `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service _(not yet published)_ |
 | `step-3-user-import` | Users imported from Clerk into Udibo _(not yet published)_ |
 
@@ -98,20 +98,84 @@ compared with:
   `npm run start` has no such mode: without the keys it answers every
   request with 500.
 
+## Step 1: `@udibo/oauth2`, still signing in through Clerk
+
+Step 1 removes `@clerk/react-router` and signs in with
+[`@udibo/oauth2`](https://github.com/udibo/oauth2) 0.85.0 instead. Clerk stays
+the identity provider. The app becomes a confidential OAuth 2.0 client of the
+instance: Clerk's OAuth applications make a Clerk instance an OpenID Connect
+provider, with discovery at `/.well-known/openid-configuration` on its
+Frontend API.
+
+The server is now a [Hono](https://hono.dev) app, served through
+`react-router-hono-server` 4.1.15 in place of `@react-router/serve`. A
+Backend-For-Frontend (`HonoBff`) runs the authorization code flow with PKCE
+at `/auth/login` and `/auth/callback`, keeps the tokens on the server, and
+gives the browser one opaque, `HttpOnly` session cookie.
+
+Everything about Clerk is now configuration: `OAUTH2_ISSUER`,
+`OAUTH2_CLIENT_ID`, `OAUTH2_CLIENT_SECRET` and an optional `ACCOUNT_URL`.
+Step 2 changes those values, not the code.
+
+### What replaced each Clerk touchpoint
+
+| Step 0 | Step 1 | Where |
+| --- | --- | --- |
+| `clerkMiddleware()` on every request | `bff.readSession(c)` in the Hono server's `getLoadContext`, which reads the session cookie and puts the session (no tokens) in the router context | `server/index.ts`, `app/session.ts` |
+| `rootAuthLoader()` | A root loader that returns that session, sent with `Cache-Control: private, no-store` | `app/root.tsx` |
+| `<ClerkProvider>`, which loads Clerk's browser SDK from the Frontend API | `<OAuth2Provider>` with a `BffClient`, seeded from the root loader; nothing is loaded from Clerk | `app/root.tsx` |
+| `<Show when=…>` | `useOAuth2().isAuthenticated` | `app/root.tsx` |
+| `<SignInButton>` | A **Sign in** button that calls `login()`, which navigates to `/auth/login` and on to Clerk's hosted sign-in page | `app/root.tsx` |
+| `<SignUpButton>` | None in the app. Clerk's hosted sign-in page links to sign-up | |
+| `<UserButton>` | The user's email address, a **Manage account** link to Clerk's Account Portal (`ACCOUNT_URL`), and a **Sign out** button that calls `logout()` | `app/root.tsx` |
+| `useUser()` | `useOAuth2().user`, the claims of Clerk's ID token | `app/routes/home.tsx` |
+| `getAuth()` and the redirect to `/sign-in` | The session from the router context; a signed-out request redirects to `/auth/login?return_to=` with the path and query encoded | `app/routes/profile.tsx` |
+| `clerkClient().users.getUser()` with the Secret Key | The ID token claims stored in the session at sign-in. The page no longer calls Clerk on each load, and shows OpenID Connect claims, not Clerk's Backend API user object | `app/routes/profile.tsx` |
+| `<SignIn />` at `sign-in/*` | Removed. Clerk hosts the sign-in page | |
+| `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_SIGN_IN_URL` and the fallback redirects | `OAUTH2_ISSUER`, `OAUTH2_CLIENT_ID`, `OAUTH2_CLIENT_SECRET`, `APP_ORIGIN`, `ACCOUNT_URL` | `.env.example` |
+| `__session`, `__client_uat` and `__clerk_db_jwt`, set by Clerk's browser SDK | `oauth2_session` (`__Host-oauth2_session` over HTTPS): opaque, `HttpOnly`, `SameSite=Lax`, set by the server | `server/oauth2.ts` |
+
+The application code change is 111 lines added and 51 removed across 10 files
+(`git diff --stat step-0-upstream step-1-udibo-package -- app server vite.config.ts tsconfig.json`).
+Of that, `server/` is new: 49 lines.
+
+### What changes for the user and the developer
+
+- **Sign-in happens on Clerk's hosted pages**, not on a page in the app. The
+  app can no longer style the form with Clerk's components; Clerk's Account
+  Portal settings do.
+- **The browser never holds a token.** The session cookie is an opaque ID
+  that scripts cannot read. The server keeps the access, refresh and ID
+  tokens.
+- **The server trusts its own session**, not a one-minute token it verifies on
+  each request. An altered cookie names no session and reads as signed out.
+- **Signing out ends the app's session only.** Clerk's discovery document
+  names no `end_session_endpoint`, so Clerk's own session on the Account
+  Portal lasts, and the next sign-in completes without asking for a password.
+  The step-0 user menu signed out of Clerk itself.
+- **The session cookie is `SameSite=Lax`**, not the package's default of
+  `Strict`. A `Strict` cookie set by `/auth/callback` is left off the redirect
+  that follows, because the navigation started on Clerk's site, and the sign-in
+  loops. That is [udibo/oauth2#273](https://github.com/udibo/oauth2/issues/273).
+- **One process holds the sessions.** `MemorySessionStore` suits one server;
+  several instances need a shared store or `EncryptedCookieSessionStore`.
+
 ## Run it
 
 Requirements: Node.js 22.22 or later, and a Clerk development instance set up
-as in [Set up the Clerk instance](#set-up-the-clerk-instance).
+as in [Set up the Clerk instance](#set-up-the-clerk-instance), with an OAuth
+application whose callback URL is `http://localhost:5173/auth/callback`.
 
 ```sh
 npm ci
-cp .env.example .env   # then fill in VITE_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY
+cp .env.example .env   # then fill in the issuer, the OAuth application's client ID and secret, and ACCOUNT_URL
 npm run dev            # the app on http://localhost:5173
 ```
 
 `npm run build` and then `npm run start` serve the built app on port 3000.
 `npm run start` does not read `.env`; set the same variables in its
-environment.
+environment, with `APP_ORIGIN=http://localhost:3000` and that origin's
+callback URL registered.
 
 ## Test
 
@@ -121,21 +185,24 @@ npm run test:e2e    # builds the app, then signs in through the Clerk instance i
 ```
 
 `npm run test:e2e` builds the app and serves it on port 3000 (set `PORT` for
-another), with `CLERK_SIGN_IN_URL=/sign-in` and both fallback redirects set to
-`/`. It reads `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the
-environment or `.env`, and skips every test when either is missing. Nothing
-stands in for Clerk:
+another). It reads `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the
+environment or `.env`, and skips every test when either is missing; the app
+itself uses neither. Before the server starts, `e2e/serve.ts` registers the app
+as an OAuth application of the instance through Clerk's Backend API, with the
+consent screen off, and deletes it when the server stops, after first deleting
+any registration an earlier run left behind. The issuer and the Account Portal
+URL come from the Publishable Key. Nothing stands in for Clerk:
 
 | Test | What it pins |
 | --- | --- |
-| Signed out, the home page | Offers to sign in or up, says "Sign in to view this page", and shows no user menu |
-| Signed out, the sign-up button | Opens `/sign-in/create`, the sign-up step of the app's own sign-in page |
-| Signed out, the profile page | Answers 302 to `/sign-in?redirect_url=` followed by the page's URL, unencoded, with `x-clerk-auth-status: signed-out`; the browser lands on the sign-in form |
-| A wrong password | The form shows an error and stays on its password step; no `__session` cookie is set and the profile page still redirects |
-| Signing in from the profile page | Returns to the profile page, which shows the user the Backend API returns: a `user_` ID and the test user's one email address. The home page then greets that ID |
-| The session cookie | `__session` is readable by scripts, `SameSite=Lax`, and a JWT whose subject is the user, issuer the instance's Frontend API, authorized party the app's origin, with a `sess_` session ID and a 60-second lifetime. The server answers 200 to the browser's cookies and 302 once the token's signature is altered |
-| The user menu | Names the signed-in user and opens Clerk's account page with the user's email address |
-| Signing out | Returns the home page to its signed-out state, removes `__session`, and the profile page redirects again |
+| Signed out, the home page | Offers to sign in, says "Sign in to view this page", shows no sign-out button, and `/auth/session` reports no session |
+| Signed out, the sign-in button | `/auth/login` answers 302 to the instance's `/oauth/authorize` with `response_type=code`, the app's callback URL, the four scopes, a `state` and an S256 code challenge; the browser lands on Clerk's hosted sign-in page, which links to sign-up |
+| Signed out, the profile page | Answers 302 to `/auth/login?return_to=` with the path and query encoded; the browser lands on Clerk's sign-in form |
+| A wrong password | Clerk's form shows an error and stays on Clerk's page; no session cookie is set and the profile page still redirects |
+| Signing in from the profile page | Returns to the profile page with its query, which shows the ID token claims: a `user_` subject, the test user's email address and the instance as issuer. The home page then greets that subject and the header names the user |
+| The session cookie | `oauth2_session` is `HttpOnly`, `SameSite=Lax` and not a JWT, and no `__session` cookie exists. `/auth/session` refuses a request without the BFF's CSRF header with 403, and with it reports the user and no token. The server answers 200 to the cookie and 302 to `/auth/login` once the cookie is altered |
+| The account link | Opens Clerk's Account Portal account page with the user's email address |
+| Signing out | Returns the home page to its signed-out state, removes the cookie and ends the session; visiting the profile page then signs in again without a password, because Clerk's session lasts |
 
 The tests sign in as one synthetic user,
 `migrate-from-clerk+clerk_test@example.com`. Before they run, the setup
@@ -151,8 +218,8 @@ CI runs `npm run typecheck`, `npm run build` and the skipped
 `npm run test:e2e` on Node 22 and 24 for every push and pull request, with no
 secrets. The **Live instance** workflow runs `npm run test:e2e` against the
 instance weekly and on demand, and reports that it skipped while the secrets
-are missing. Its daily check for a new `@udibo/oauth2` release starts at
-step 1, the first step that depends on it.
+are missing. Its daily check for a new `@udibo/oauth2` release tests each new
+release once.
 
 ## Set up the Clerk instance
 
@@ -174,8 +241,10 @@ the [Clerk Dashboard](https://dashboard.clerk.com/):
 5. **Keys.** _API keys_: copy the **Publishable key** (`pk_test_…`) and add a
    **Secret key** (`sk_test_…`). The page shows a Secret Key once.
 
-No user needs creating: the tests seed their own. Leave bot protection as it
-is; the Testing Token covers it.
+No user or OAuth application needs creating: the tests make their own. Leave
+bot protection as it is; the Testing Token covers it. For a manual run, add an
+OAuth application on the dashboard's OAuth applications page with the callback URL
+of the origin you serve, and copy its client ID and secret into `.env`.
 
 Then add these **repository secrets** (_Settings → Secrets and variables →
 Actions_):
@@ -195,6 +264,7 @@ each step typed.
 | Step | `@udibo/oauth2` | Clerk | Node.js | Last live run |
 | --- | --- | --- | --- | --- |
 | 0 | not used | `@clerk/react-router` 3.7.11, `@clerk/clerk-js` 6.50.1 (served by the instance), Frontend API version 2026-11-18 | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47268488780) against the synthetic development instance: the setup and all 8 tests passed |
+| 1 | 0.85.0 | The instance's OAuth application endpoints and Account Portal; `@clerk/testing` 2.3.9 in the tests only | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47271243965) against the synthetic development instance: the setup and all 8 tests passed |
 
 ## The generated README
 
