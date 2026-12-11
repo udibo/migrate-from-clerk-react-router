@@ -160,11 +160,46 @@ Of that, `server/` is new: 49 lines.
 - **One process holds the sessions.** `MemorySessionStore` suits one server;
   several instances need a shared store or `EncryptedCookieSessionStore`.
 
+## Step 2: Udibo's hosted identity service
+
+Step 2 moves sign-in from Clerk to a Udibo tenant. The application code does
+not change: `git diff --stat step-1-udibo-package step-2-udibo-idp -- app server vite.config.ts tsconfig.json`
+is empty. The four values from step 1 now name the tenant:
+
+| Variable | Step 1 (Clerk) | Step 2 (Udibo) |
+| --- | --- | --- |
+| `OAUTH2_ISSUER` | The instance's Frontend API, `https://….clerk.accounts.dev` | The tenant, `https://<tenant id>.udibo.com` |
+| `OAUTH2_CLIENT_ID`, `OAUTH2_CLIENT_SECRET` | An OAuth application of the instance | A confidential, first-party application of the tenant |
+| `ACCOUNT_URL` | The Account Portal's `/user` page | The tenant's `/profile` page |
+
+What changed is the tests: they now run against either provider, chosen by
+`E2E_PROVIDER` ([Test](#test)), and the **Live instance** workflow runs both.
+
+### What changes for the user and the developer
+
+- **Sign-in happens on the tenant's hosted pages.** They ask for a username or
+  email address and then a password. The tenant's settings, not the app, decide
+  which sign-in methods and which sign-up options appear.
+- **The subject is a UUID**, not a `user_` ID. An app that stored Clerk user
+  IDs needs a mapping; step 3 imports the users.
+- **Signing out also ends the tenant's session.** The tenant binds a
+  first-party application's tokens to its own login session, so when the BFF
+  revokes the refresh token at sign-out, the tenant's session ends with it and
+  the next sign-in asks for the password again. With Clerk, its session
+  lasted.
+- **`offline_access` is accepted.** Until 2026-12-11 a tenant refused it with
+  `invalid_scope`, and every sign-in from this app failed. That was fixed in
+  [udibo/udibo#5102](https://github.com/udibo/udibo/pull/5102), which this
+  step's first live run found. The tenant issues a refresh token from the
+  grant either way; the scope changes nothing.
+
 ## Run it
 
-Requirements: Node.js 22.22 or later, and a Clerk development instance set up
-as in [Set up the Clerk instance](#set-up-the-clerk-instance), with an OAuth
-application whose callback URL is `http://localhost:5173/auth/callback`.
+Requirements: Node.js 22.22 or later, and a Udibo tenant set up as in
+[Set up the Udibo tenant](#set-up-the-udibo-tenant), with an application whose
+callback URL is `http://localhost:5173/auth/callback`. To run step 1's setup
+instead, use a Clerk instance set up as in
+[Set up the Clerk instance](#set-up-the-clerk-instance).
 
 ```sh
 npm ci
@@ -181,11 +216,23 @@ callback URL registered.
 
 ```sh
 npm run typecheck   # generates the route types, then runs tsc
-npm run test:e2e    # builds the app, then signs in through the Clerk instance in Chromium
+npm run test:e2e    # builds the app, then signs in through the Udibo tenant or Clerk instance in Chromium
 ```
 
 `npm run test:e2e` builds the app and serves it on port 3000 (set `PORT` for
-another). It reads `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the
+another). `E2E_PROVIDER` chooses the identity provider, `udibo` or `clerk`.
+Left unset, the tests use Udibo when every `UDIBO_` variable below is set, and
+Clerk otherwise.
+
+**Against a Udibo tenant,** the tests read `UDIBO_ISSUER`, `UDIBO_CLIENT_ID`,
+`UDIBO_CLIENT_SECRET`, `UDIBO_TEST_USERNAME` and `UDIBO_TEST_PASSWORD` from
+the environment or `.env`, and skip every test when one is missing. They use
+the tenant's application and test user as they are and create nothing. The
+same tests run as against Clerk, with three differences: the subject is a
+UUID, the sign-in page offers no sign-up (the test tenant's sign-up is closed),
+and signing in again after signing out asks for the password.
+
+**Against a Clerk instance,** the tests read `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the
 environment or `.env`, and skips every test when either is missing; the app
 itself uses neither. Before the server starts, `e2e/serve.ts` registers the app
 as an OAuth application of the instance through Clerk's Backend API, with the
@@ -202,7 +249,7 @@ URL come from the Publishable Key. Nothing stands in for Clerk:
 | Signing in from the profile page | Returns to the profile page with its query, which shows the ID token claims: a `user_` subject, the test user's email address and the instance as issuer. The home page then greets that subject and the header names the user |
 | The session cookie | `oauth2_session` is `HttpOnly`, `SameSite=Lax` and not a JWT, and no `__session` cookie exists. `/auth/session` refuses a request without the BFF's CSRF header with 403, and with it reports the user and no token. The server answers 200 to the cookie and 302 to `/auth/login` once the cookie is altered |
 | The account link | Opens Clerk's Account Portal account page with the user's email address |
-| Signing out | Returns the home page to its signed-out state, removes the cookie and ends the session; visiting the profile page then signs in again without a password, because Clerk's session lasts |
+| Signing out | Returns the home page to its signed-out state, removes the cookie and ends the session. Visiting the profile page then signs in again: without a password at Clerk, whose session lasts, and with one at Udibo, whose session ended too |
 
 The tests sign in as one synthetic user,
 `migrate-from-clerk+clerk_test@example.com`. Before they run, the setup
@@ -220,6 +267,38 @@ secrets. The **Live instance** workflow runs `npm run test:e2e` against the
 instance weekly and on demand, and reports that it skipped while the secrets
 are missing. Its daily check for a new `@udibo/oauth2` release tests each new
 release once.
+
+## Set up the Udibo tenant
+
+Use a tenant that holds synthetic users only. On the tenant's console, or
+through the Management API:
+
+1. **Tenant.** Create a tenant. Close self-service sign-up, so that only the
+   test user can sign in.
+2. **Application.** Add a confidential, first-party application with the
+   authorization code and refresh token grants, the callback URL
+   `http://localhost:3000/auth/callback` (and the one for each origin you
+   serve), and `http://localhost:3000/` as a post-logout redirect. Copy its
+   client ID, and create a client secret.
+3. **Test user.** Add a user with a username, a password and a verified email
+   address that receives no mail. Do not require multi-factor authentication
+   for it.
+4. **Bot challenge.** An automated browser cannot pass the sign-in page's
+   challenge, so turn the tenant's challenge off. Do this only on a tenant that
+   holds synthetic users.
+
+Then add these **repository secrets**:
+
+| Secret | Value |
+| --- | --- |
+| `UDIBO_ISSUER` | The tenant's issuer, `https://<tenant id>.udibo.com` |
+| `UDIBO_CLIENT_ID` | The application's client ID |
+| `UDIBO_CLIENT_SECRET` | The application's client secret |
+| `UDIBO_TEST_USERNAME` | The test user's username |
+| `UDIBO_TEST_PASSWORD` | The test user's password |
+
+For a local run, put the same names and values in `.env`. When the
+application's client secret expires, create a new one and update the secret.
 
 ## Set up the Clerk instance
 
@@ -261,10 +340,11 @@ each step typed.
 
 ## Tested with
 
-| Step | `@udibo/oauth2` | Clerk | Node.js | Last live run |
+| Step | `@udibo/oauth2` | Identity provider | Node.js | Last live run |
 | --- | --- | --- | --- | --- |
 | 0 | not used | `@clerk/react-router` 3.7.11, `@clerk/clerk-js` 6.50.1 (served by the instance), Frontend API version 2026-11-18 | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47268488780) against the synthetic development instance: the setup and all 8 tests passed |
 | 1 | 0.85.0 | The instance's OAuth application endpoints and Account Portal; `@clerk/testing` 2.3.9 in the tests only | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47271243965) against the synthetic development instance: the setup and all 8 tests passed |
+| 2 | 0.85.0 | A Udibo tenant on the hosted service, version `15ace310a` | 22, 24 (CI); 26 (local run) | 2026-12-11, local run against a synthetic test tenant: the setup and all 8 tests passed. The **Live instance** workflow runs it once the repository secrets are set |
 
 ## The generated README
 

@@ -56,6 +56,11 @@ export interface Provider {
   subjectPattern: RegExp;
   /** Whether the hosted sign-in page links to sign-up. The Udibo test tenant's sign-up is closed. */
   offersSignUp: boolean;
+  /**
+   * Whether the provider's own session outlives the app's sign-out. Clerk's does. A Udibo tenant binds a
+   * first-party application's tokens to its login session, so revoking them at sign-out ends that session too.
+   */
+  keepsSessionAfterSignOut: boolean;
   page: { identifier: string; password: string; submit: string; error: string };
 }
 
@@ -73,6 +78,7 @@ function clerk(): Provider {
     email,
     subjectPattern: /^user_/,
     offersSignUp: true,
+    keepsSessionAfterSignOut: true,
     page: {
       identifier: 'input[name="identifier"]',
       password: 'input[name="password"]',
@@ -95,6 +101,7 @@ function udibo(): Provider {
     email: env.UDIBO_TEST_EMAIL ?? "migrate-from-clerk-test@example.com",
     subjectPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     offersSignUp: false,
+    keepsSessionAfterSignOut: false,
     page: {
       identifier: 'input[name="identifier"]',
       password: 'input[name="password"]',

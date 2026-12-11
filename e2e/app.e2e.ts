@@ -192,7 +192,7 @@ test("the account link opens the provider's account page for the signed-in user"
   }
 });
 
-test("signing out ends the app's session; the provider's own session lasts, so signing in again asks for nothing", async ({
+test("signing out ends the app's session; signing in again asks for a password only where the provider's session ended too", async ({
   page,
   context,
 }) => {
@@ -208,6 +208,7 @@ test("signing out ends the app's session; the provider's own session lasts, so s
   expect(probe).toEqual({ isAuthenticated: false, user: null });
 
   await page.goto("/profile");
+  if (!provider.keepsSessionAfterSignOut) await completeSignIn(page);
   await page.waitForURL(atApp("/profile"));
   expect((await shownProfile(page)).email).toBe(provider.email);
 });
