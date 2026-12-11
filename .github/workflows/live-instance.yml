@@ -1,15 +1,17 @@
 name: Live instance
 
-# Runs the browser tests against the Clerk development instance. The instance
-# holds synthetic users only. Its two keys come from the repository's secrets;
-# see "Set up the Clerk instance" in the README. Without them the job reports
-# that it skipped and passes.
+# Runs the browser tests against each identity provider: the Clerk
+# development instance and the Udibo test tenant. Both hold synthetic users
+# only. Their settings come from the repository's secrets; see "Set up the
+# Clerk instance" and "Set up the Udibo tenant" in the README. A provider
+# without them reports that it skipped and passes.
 #
 # The weekly run (Mondays) and a manual run test what package.json pins. On
 # the other days the job runs only once the app depends on @udibo/oauth2 and
 # npm names a newer release that has not yet passed here, and tests that
-# release. The test server registers a Clerk OAuth application for each run
-# with the Secret Key and deletes it afterwards, so no third secret is needed.
+# release. Against Clerk, the test server registers an OAuth application for
+# each run with the Secret Key and deletes it afterwards; against Udibo it uses
+# the tenant's application.
 
 on:
   workflow_dispatch:
@@ -20,29 +22,45 @@ permissions:
   contents: read
 
 concurrency:
-  group: live-instance
+  group: live-instance-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   test:
-    name: Test against the Clerk instance
+    name: Test against ${{ matrix.provider }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [clerk, udibo]
+    env:
+      E2E_PROVIDER: ${{ matrix.provider }}
     steps:
       # The secrets reach only this step and the test step, never npm ci's
       # install scripts.
-      - name: Check the instance is configured
+      - name: Check the provider is configured
         id: configured
         env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ matrix.provider == 'clerk' && secrets.VITE_CLERK_PUBLISHABLE_KEY || '' }}
+          CLERK_SECRET_KEY: ${{ matrix.provider == 'clerk' && secrets.CLERK_SECRET_KEY || '' }}
+          UDIBO_ISSUER: ${{ matrix.provider == 'udibo' && secrets.UDIBO_ISSUER || '' }}
+          UDIBO_CLIENT_ID: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_ID || '' }}
+          UDIBO_CLIENT_SECRET: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_SECRET || '' }}
+          UDIBO_TEST_USERNAME: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_USERNAME || '' }}
+          UDIBO_TEST_PASSWORD: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_PASSWORD || '' }}
         run: |
+          if [ "$E2E_PROVIDER" = "udibo" ]; then
+            required="UDIBO_ISSUER UDIBO_CLIENT_ID UDIBO_CLIENT_SECRET UDIBO_TEST_USERNAME UDIBO_TEST_PASSWORD"
+          else
+            required="VITE_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY"
+          fi
           missing=""
-          for name in VITE_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY; do
+          for name in $required; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
-            echo "::notice title=Live instance skipped::No Clerk instance is configured (missing:$missing). Add the repository secrets listed in the README."
+            echo "::notice title=Live $E2E_PROVIDER skipped::No $E2E_PROVIDER provider is configured (missing:$missing). Add the repository secrets listed in the README."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -87,7 +105,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .oauth2-release-tested
-          key: live-instance-udibo-oauth2-${{ steps.release.outputs.candidate }}
+          key: live-${{ matrix.provider }}-udibo-oauth2-${{ steps.release.outputs.candidate }}
           lookup-only: true
       - name: Test the newer release unless it already passed
         id: candidate
@@ -97,7 +115,7 @@ jobs:
           HIT: ${{ steps.tested.outputs.cache-hit }}
         run: |
           if [ "$HIT" = "true" ]; then
-            echo "@udibo/oauth2 $VERSION already passed against the Clerk instance; nothing to test today."
+            echo "@udibo/oauth2 $VERSION already passed against $E2E_PROVIDER; nothing to test today."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "::notice title=New @udibo/oauth2::Testing $VERSION, newer than the pinned release."
@@ -114,8 +132,13 @@ jobs:
       - if: steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true'
         run: npm run test:e2e
         env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ matrix.provider == 'clerk' && secrets.VITE_CLERK_PUBLISHABLE_KEY || '' }}
+          CLERK_SECRET_KEY: ${{ matrix.provider == 'clerk' && secrets.CLERK_SECRET_KEY || '' }}
+          UDIBO_ISSUER: ${{ matrix.provider == 'udibo' && secrets.UDIBO_ISSUER || '' }}
+          UDIBO_CLIENT_ID: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_ID || '' }}
+          UDIBO_CLIENT_SECRET: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_SECRET || '' }}
+          UDIBO_TEST_USERNAME: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_USERNAME || '' }}
+          UDIBO_TEST_PASSWORD: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_PASSWORD || '' }}
       - name: Record that this release passed
         if: steps.candidate.outputs.run == 'true'
         env:
@@ -125,4 +148,4 @@ jobs:
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .oauth2-release-tested
-          key: live-instance-udibo-oauth2-${{ steps.release.outputs.candidate }}
+          key: live-${{ matrix.provider }}-udibo-oauth2-${{ steps.release.outputs.candidate }}

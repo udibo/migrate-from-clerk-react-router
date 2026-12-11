@@ -1,12 +1,17 @@
 /**
- * The test server: registers a Clerk OAuth application for this run, serves the built app as its client, and
- * deletes the registration when Playwright stops the server.
+ * The test server: serves the built app as a client of the chosen provider. Against Clerk it registers an OAuth
+ * application for this run and deletes it when Playwright stops the server; against Udibo it uses the tenant's
+ * existing application from `UDIBO_CLIENT_ID` and `UDIBO_CLIENT_SECRET`.
  */
 import { spawn } from "node:child_process";
 import { createOAuthApplication, deleteOAuthApplication } from "./oauth-application.ts";
+import { providerName } from "./provider.ts";
 
 const origin = process.env.APP_ORIGIN!;
-const application = await createOAuthApplication(`${origin}/auth/callback`);
+const application =
+  providerName === "clerk"
+    ? await createOAuthApplication(`${origin}/auth/callback`)
+    : { id: null, clientId: process.env.UDIBO_CLIENT_ID!, clientSecret: process.env.UDIBO_CLIENT_SECRET! };
 
 const server = spawn(process.execPath, ["build/server/index.js"], {
   stdio: "inherit",
@@ -18,7 +23,7 @@ async function stop(code: number): Promise<never> {
   if (!stopping) {
     stopping = true;
     server.kill("SIGTERM");
-    await deleteOAuthApplication(application.id).catch((error: unknown) => console.error(error));
+    if (application.id) await deleteOAuthApplication(application.id).catch((error: unknown) => console.error(error));
   }
   process.exit(code);
 }
