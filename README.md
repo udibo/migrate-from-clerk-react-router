@@ -14,7 +14,7 @@ exactly what that step changes.
 | --- | --- |
 | `step-0-upstream` | The quickstart app: `@clerk/react-router` and Clerk _(not yet published)_ |
 | `step-1-udibo-package` | `@udibo/oauth2`, still against Clerk |
-| `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service _(not yet published)_ |
+| `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service |
 | `step-3-user-import` | Users imported from Clerk into Udibo _(not yet published)_ |
 
 ## Step 0: the quickstart app
@@ -193,6 +193,61 @@ What changed is the tests: they now run against either provider, chosen by
   step's first live run found. The tenant issues a refresh token from the
   grant either way; the scope changes nothing.
 
+## Step 3: move the users
+
+Step 3 brings Clerk's users to the Udibo tenant, with their passwords, so
+nobody has to reset one. The app does not change. What is new is
+`scripts/clerk-to-udibo.ts`, which turns Clerk's user export into a file that
+the tenant's **Import users** page accepts.
+
+1. **Export from Clerk.** In the Clerk Dashboard, open the instance's
+   _Settings → User exports_, choose **Export users**, and download the CSV from
+   the export history. Clerk may ask you to verify your identity first. Only
+   this export carries password digests. The Backend API and
+   `clerk migrate export` leave them out.
+2. **Optionally, add what only the Backend API has.** The CSV has no social
+   accounts and no metadata. To keep them, also save the JSON from
+   `clerk migrate export clerk` or from paging `GET /v1/users`.
+3. **Convert.**
+
+   ```sh
+   node scripts/clerk-to-udibo.ts clerk-export.csv > users.ndjson
+   node scripts/clerk-to-udibo.ts clerk-export.csv --users=clerk-users.json > users.ndjson
+   ```
+
+   It prints, as counts that name no user, what it left out.
+4. **Import.** On the tenant's console, open **Users → Import users**, choose
+   `users.ndjson`, review the preview and confirm. An owner of the tenant runs
+   the import; see Udibo's
+   [user import guide](https://www.udibo.com/docs/identity/user-import).
+
+### What each Clerk column becomes
+
+| Clerk export | Udibo import record |
+| --- | --- |
+| `primary_email_address` | `email`, lower-cased |
+| that address in `verified_email_addresses` | `emailVerified: true` |
+| `username`, `first_name`, `last_name` | `username`, `firstName`, `lastName` |
+| `password_digest` with `password_hasher` `bcrypt`, `pbkdf2_sha256_django` or `pbkdf2_sha1_django` | `legacyCredential`. The tenant checks it at the user's first sign-in and then rehashes the password |
+| `external_accounts[]` from the JSON | `identities[]`, with the provider's `oauth_` prefix removed (`oauth_google` → `google`) |
+| `public_metadata` from the JSON | `metadata` |
+| `id` | Nothing. Udibo gives each user a new UUID as `sub` |
+
+### What does not come across
+
+- **Clerk sessions.** Everyone signs in again after the switch.
+- **Authenticator apps and backup codes.** The export carries `totp_secret`
+  and `backup_codes`, but the import takes neither, so users enroll again.
+- **Phone numbers, extra email addresses and `created_at`.** The import has no
+  field for them.
+- **Digests from other hashers** (`argon2`, `scrypt_firebase`, `phpass`, …).
+  The tenant refuses those records unless you choose to import them without a
+  password. Those users then sign in with an emailed code, a social account or
+  "Forgot password?".
+- **The Clerk user ID.** An app that stored `user_…` IDs needs to map them to
+  the new subjects, for example by email address. This app stores nothing per
+  user, so it needs no mapping.
+
 ## Run it
 
 Requirements: Node.js 22.22 or later, and a Udibo tenant set up as in
@@ -215,6 +270,7 @@ callback URL registered.
 ## Test
 
 ```sh
+npm run test:unit   # the export converter, against a synthetic Clerk export
 npm run typecheck   # generates the route types, then runs tsc
 npm run test:e2e    # builds the app, then signs in through the Udibo tenant or Clerk instance in Chromium
 ```
@@ -345,6 +401,7 @@ each step typed.
 | 0 | not used | `@clerk/react-router` 3.7.11, `@clerk/clerk-js` 6.50.1 (served by the instance), Frontend API version 2026-11-18 | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47268488780) against the synthetic development instance: the setup and all 8 tests passed |
 | 1 | 0.85.0 | The instance's OAuth application endpoints and Account Portal; `@clerk/testing` 2.3.9 in the tests only | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47271243965) against the synthetic development instance: the setup and all 8 tests passed |
 | 2 | 0.85.0 | A Udibo tenant on the hosted service, version `15ace310a` | 22, 24 (CI); 26 (local run) | 2026-12-11, local run against a synthetic test tenant: the setup and all 8 tests passed. The **Live instance** workflow runs it once the repository secrets are set |
+| 3 | 0.85.0 | A disposable Udibo tenant on the hosted service, version `f9b2adc91` | 22, 24 (CI); 26 (local run) | 2026-12-14, local run. A real export of the Clerk development instance imported with its bcrypt digest intact. A synthetic Clerk-format record with a bcrypt digest imported, and the app signed in as that user with the original password |
 
 ## The generated README
 

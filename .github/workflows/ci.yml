@@ -28,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:unit
       # Builds without Clerk keys: the app reads them when it serves a request.
       - run: npm run build
       # Every behaviour test signs in through Clerk, so with no instance
