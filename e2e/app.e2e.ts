@@ -36,7 +36,7 @@ async function submitCredentials(page: Page, secret: string): Promise<void> {
   await reachSignIn(page);
   await page.locator(provider.page.identifier).fill(provider.identifier);
   const passwordField = page.locator(provider.page.password);
-  if (!(await passwordField.isVisible())) await page.locator(provider.page.submit).click();
+  if (providerName === "clerk" || !(await passwordField.isVisible())) await page.locator(provider.page.submit).click();
   await passwordField.fill(secret);
   await page.locator(provider.page.submit).click();
 }
