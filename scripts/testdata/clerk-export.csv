@@ -1,0 +1,4 @@
+id,first_name,last_name,username,primary_email_address,primary_phone_number,verified_email_addresses,unverified_email_addresses,verified_phone_numbers,unverified_phone_numbers,totp_secret,password_digest,password_hasher,created_at,backup_codes
+user_2synthAda,Ada,Lovelace,ada,Ada@Example.com,,ada@example.com,,,,,$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy,bcrypt,2026-12-04T04:42:41Z,
+user_2synthGrace,Grace,"Hopper, Jr",,grace@example.com,+15555550100,,grace.old@example.com,+15555550100,,JBSWY3DPEHPK3PXP,$argon2id$v=19$m=65536$c2FsdA$aGFzaA,argon2id,2026-12-04T04:43:10Z,synthcode1|synthcode2
+user_2synthLin,,,lin,lin@example.com,,lin@example.com,,,,,,,2026-12-04T04:44:02Z,
