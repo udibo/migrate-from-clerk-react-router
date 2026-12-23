@@ -248,6 +248,34 @@ the tenant's **Import users** page accepts.
   the new subjects, for example by email address. This app stores nothing per
   user, so it needs no mapping.
 
+## Switch a live app over
+
+The steps above are in teaching order. A live app switches in a different
+order, because a person who exists only in Clerk can't sign in through Udibo:
+
+1. **Register each client in Udibo.** Udibo doesn't import client IDs or
+   secrets, so each client gets new ones. Here that's the one application from
+   [Set up the Udibo tenant](#set-up-the-udibo-tenant).
+2. **Import the users first** (step 3). Import a small test group and sign in
+   as one of them before you import the rest.
+3. **Make your APIs accept both issuers while clients move.** An API that
+   verifies Clerk session tokens or Clerk OAuth access tokens must also accept
+   Udibo's tokens. Check each token against its own issuer, keys and audience.
+   This example has no API, so it doesn't test this.
+4. **Move each client** by changing its `OAUTH2_ISSUER`, `OAUTH2_CLIENT_ID`,
+   `OAUTH2_CLIENT_SECRET` and `ACCOUNT_URL` (step 2) and restarting it.
+   Sessions don't carry over. A restart clears this example's in-memory
+   sessions. A shared session store would keep sessions that hold Clerk
+   tokens, and Udibo can't refresh those, so clear the store when you switch.
+   Everyone signs in once more, and imported users use their Clerk password.
+5. **Turn Clerk off last.** Do this once every client has moved and the tokens
+   Clerk issued to them have expired. Then delete the Clerk OAuth application
+   from step 1.
+
+Keep the Clerk instance for your rollback period. Rolling back means putting
+the step 1 values back. People who signed up in Udibo after the switch don't
+exist in Clerk, and a password changed in Udibo doesn't work there.
+
 ## Run it
 
 Requirements: Node.js 22.22 or later, and a Udibo tenant set up as in
