@@ -12,7 +12,7 @@ exactly what that step changes.
 
 | Tag | What the app signs in with |
 | --- | --- |
-| `step-0-upstream` | The quickstart app: `@clerk/react-router` and Clerk _(not yet published)_ |
+| `step-0-upstream` | The quickstart app: `@clerk/react-router` and Clerk |
 | `step-1-udibo-package` | `@udibo/oauth2`, still against Clerk |
 | `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service |
 | `step-3-user-import` | Users imported from Clerk into Udibo |
