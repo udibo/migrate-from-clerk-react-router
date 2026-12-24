@@ -198,7 +198,7 @@ What changed is the tests: they now run against either provider, chosen by
 Step 3 brings Clerk's users to the Udibo tenant, with their passwords, so
 nobody has to reset one. The app does not change. What is new is
 `scripts/clerk-to-udibo.ts`, which turns Clerk's user export into a file that
-the tenant's **Import users** page accepts.
+the tenant's dashboard import accepts.
 
 1. **Export from Clerk.** In the Clerk Dashboard, open the instance's
    _Settings → User exports_, choose **Export users**, and download the CSV from
@@ -216,8 +216,9 @@ the tenant's **Import users** page accepts.
    ```
 
    It prints, as counts that name no user, what it left out.
-4. **Import.** On the tenant's console, open **Users → Import users**, choose
-   `users.ndjson`, review the preview and confirm. An owner of the tenant runs
+4. **Import.** In the tenant's dashboard, open **Users** → **More ways to
+   add** → **Import users**, choose `users.ndjson`, review the preview and
+   confirm. An owner of the tenant runs
    the import; see Udibo's
    [user import guide](https://www.udibo.com/docs/identity/user-import).
 
@@ -354,11 +355,11 @@ release once.
 
 ## Set up the Udibo tenant
 
-Use a tenant that holds synthetic users only. On the tenant's console, or
+Use a tenant that holds synthetic users only. In the tenant's dashboard, or
 through the Management API:
 
-1. **Tenant.** Create a tenant. Close self-service sign-up, so that only the
-   test user can sign in.
+1. **Tenant.** Create a tenant. Under **Sign-in** → **Sign-up**, close
+   sign-up, so that only the test user can sign in.
 2. **Application.** Add a confidential, first-party application with the
    authorization code and refresh token grants, the callback URL
    `http://localhost:3000/auth/callback` (and the one for each origin you
@@ -368,8 +369,8 @@ through the Management API:
    address that receives no mail. Do not require multi-factor authentication
    for it.
 4. **Bot challenge.** An automated browser cannot pass the sign-in page's
-   challenge, so turn the tenant's challenge off. Do this only on a tenant that
-   holds synthetic users.
+   challenge, so turn it off under **Sign-in** → **Protection** → **Bot
+   protection**. Do this only on a tenant that holds synthetic users.
 
 Then add these **repository secrets**:
 
