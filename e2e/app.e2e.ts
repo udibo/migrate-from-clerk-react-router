@@ -1,7 +1,6 @@
 import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 import { missing, provider, providerConfigured, providerName } from "./provider";
-import { testUserPassword } from "./test-user";
 
 test.skip(!providerConfigured, `No ${providerName} provider configured: set ${missing.join(", ")}`);
 
@@ -16,7 +15,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   if (providerName === "clerk") await setupClerkTestingToken({ page });
 });
 
-const password = (): string => (providerName === "clerk" ? testUserPassword() : process.env.UDIBO_TEST_PASSWORD!);
+const password = (): string => provider.password();
 const atApp = (pathname: string) => (url: URL) => url.origin === APP && url.pathname === pathname;
 const atSignIn = (url: URL) => url.origin === provider.signInOrigin && provider.signInPathPattern.test(url.pathname);
 const returnedWithError = (url: URL) => url.origin === APP && url.searchParams.has("error");
@@ -180,6 +179,7 @@ test("signing in sets an opaque HttpOnly session cookie; the tokens stay on the 
 });
 
 test("the account link opens the provider's account page for the signed-in user", async ({ page }) => {
+  test.skip(!provider.hasAccountPage, `${provider.name} has no account page`);
   await signInFromHome(page);
   await page.getByRole("link", { name: "Manage account" }).click();
   await page.waitForURL((url) => url.origin === new URL(provider.accountUrl).origin);

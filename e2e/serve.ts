@@ -1,17 +1,20 @@
 /**
  * The test server: serves the built app as a client of the chosen provider. Against Clerk it registers an OAuth
  * application for this run and deletes it when Playwright stops the server; against Udibo it uses the tenant's
- * existing application from `UDIBO_CLIENT_ID` and `UDIBO_CLIENT_SECRET`.
+ * existing application from `UDIBO_CLIENT_ID` and `UDIBO_CLIENT_SECRET`, and against the local provider the client
+ * seeded in `e2e/idp.json`.
  */
 import { spawn } from "node:child_process";
 import { createOAuthApplication, deleteOAuthApplication } from "./oauth-application.ts";
-import { providerName } from "./provider.ts";
+import { localSeed, providerName } from "./provider.ts";
 
 const origin = process.env.APP_ORIGIN!;
 const application =
   providerName === "clerk"
     ? await createOAuthApplication(`${origin}/auth/callback`)
-    : { id: null, clientId: process.env.UDIBO_CLIENT_ID!, clientSecret: process.env.UDIBO_CLIENT_SECRET! };
+    : providerName === "local"
+      ? { id: null, clientId: localSeed.clients[0].id, clientSecret: localSeed.clients[0].secret }
+      : { id: null, clientId: process.env.UDIBO_CLIENT_ID!, clientSecret: process.env.UDIBO_CLIENT_SECRET! };
 
 const server = spawn(process.execPath, ["build/server/index.js"], {
   stdio: "inherit",

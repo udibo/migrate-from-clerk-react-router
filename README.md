@@ -301,13 +301,21 @@ callback URL registered.
 ```sh
 npm run test:unit   # the export converter, against a synthetic Clerk export
 npm run typecheck   # generates the route types, then runs tsc
-npm run test:e2e    # builds the app, then signs in through the Udibo tenant or Clerk instance in Chromium
+npm run test:e2e    # builds the app, then signs in through the chosen identity provider in Chromium
 ```
 
 `npm run test:e2e` builds the app and serves it on port 3000 (set `PORT` for
-another). `E2E_PROVIDER` chooses the identity provider, `udibo` or `clerk`.
-Left unset, the tests use Udibo when every `UDIBO_` variable below is set, and
-Clerk otherwise.
+another). `E2E_PROVIDER` chooses the identity provider, `udibo`, `clerk` or
+`local`. Left unset, the tests use Udibo when every `UDIBO_` variable below is
+set, then Clerk when both Clerk variables are, and otherwise the local provider.
+
+**Against the local provider,** which needs no account and no secrets, the
+tests start `@udibo/oauth2`'s development identity provider
+(`npx udibo-oauth2 idp dev`) on port 9400 (set `E2E_IDP_PORT` for another),
+seeded from `e2e/idp.json` with one synthetic user and the app's client. The
+app is served at `http://127.0.0.1:3000`, the host of the seeded callback. The
+same tests run as against Clerk, except the account link test, because the
+local provider has no account page.
 
 **Against a Udibo tenant,** the tests read `UDIBO_ISSUER`, `UDIBO_CLIENT_ID`,
 `UDIBO_CLIENT_SECRET`, `UDIBO_TEST_USERNAME` and `UDIBO_TEST_PASSWORD` from
@@ -346,8 +354,8 @@ mode, and accepts the code `424242` for it. The setup also asks Clerk for a
 [Testing Token](https://clerk.com/docs/guides/development/testing/overview#testing-tokens),
 which lets an automated browser past Clerk's bot protection.
 
-CI runs `npm run typecheck`, `npm run build` and the skipped
-`npm run test:e2e` on Node 22 and 24 for every push and pull request, with no
+CI runs `npm run typecheck`, `npm run build` and `npm run test:e2e` against
+the local provider on Node 22 and 24 for every push and pull request, with no
 secrets. The **Live instance** workflow runs `npm run test:e2e` against the
 instance weekly and on demand, and reports that it skipped while the secrets
 are missing. Its daily check for a new `@udibo/oauth2` release tests each new
@@ -431,6 +439,7 @@ each step typed.
 | 1 | 0.85.0 | The instance's OAuth application endpoints and Account Portal; `@clerk/testing` 2.3.9 in the tests only | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47271243965) against the synthetic development instance: the setup and all 8 tests passed |
 | 2 | 0.85.0 | A Udibo tenant on the hosted service, version `15ace310a` | 22, 24 (CI); 26 (local run) | 2026-12-11, local run against a synthetic test tenant: the setup and all 8 tests passed. The **Live instance** workflow runs it once the repository secrets are set |
 | 3 | 0.85.0 | A disposable Udibo tenant on the hosted service, version `f9b2adc91` | 22, 24 (CI); 26 (local run) | 2026-12-14, local run. A real export of the Clerk development instance imported with its bcrypt digest intact. A synthetic Clerk-format record with a bcrypt digest imported, and the app signed in as that user with the original password |
+| After 3 | 0.126.0 | `@udibo/oauth2`'s local identity provider, seeded from `e2e/idp.json` | 22, 24 (CI); 26 (local run) | 2026-12-24, local run: the setup and 7 tests passed; the account link test skips, since the local provider has no account page. The **Live instance** workflow's daily check had already passed 0.126.0 against the Clerk instance |
 
 ## The generated README
 

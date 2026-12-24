@@ -3,11 +3,13 @@
  *
  * `clerk` is the Clerk development instance, from `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`; the test
  * server registers a Clerk OAuth application for each run. `udibo` is the Udibo test tenant, from the `UDIBO_*`
- * variables, whose application and test user already exist. Without `E2E_PROVIDER`, the tests use Udibo when its
- * variables are set, otherwise Clerk. The app itself reads only `OAUTH2_*` and `ACCOUNT_URL`: switching provider
- * changes configuration, not code.
+ * variables, whose application and test user already exist. `local` is `@udibo/oauth2`'s local identity provider,
+ * seeded from `e2e/idp.json` and started by `playwright.config.ts`, which needs no account and no secrets. Without
+ * `E2E_PROVIDER`, the tests use Udibo when its variables are set, then Clerk when its are, and otherwise the local
+ * provider. The app itself reads only `OAUTH2_*` and `ACCOUNT_URL`: switching provider changes configuration, not code.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { testUserPassword } from "./test-user.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -22,16 +24,20 @@ export const UDIBO_REQUIRED = [
   "UDIBO_TEST_PASSWORD",
 ];
 
-export type ProviderName = "clerk" | "udibo";
+export type ProviderName = "clerk" | "udibo" | "local";
+
+export const LOCAL_ISSUER = `http://127.0.0.1:${env.E2E_IDP_PORT ?? 9400}`;
 
 export const providerName: ProviderName =
-  env.E2E_PROVIDER === "clerk" || env.E2E_PROVIDER === "udibo"
+  env.E2E_PROVIDER === "clerk" || env.E2E_PROVIDER === "udibo" || env.E2E_PROVIDER === "local"
     ? env.E2E_PROVIDER
     : UDIBO_REQUIRED.every((name) => env[name])
       ? "udibo"
-      : "clerk";
+      : CLERK_REQUIRED.every((name) => env[name])
+        ? "clerk"
+        : "local";
 
-const required = providerName === "udibo" ? UDIBO_REQUIRED : CLERK_REQUIRED;
+const required = providerName === "udibo" ? UDIBO_REQUIRED : providerName === "clerk" ? CLERK_REQUIRED : [];
 export const missing = required.filter((name) => !env[name]);
 export const providerConfigured = missing.length === 0;
 
@@ -43,13 +49,18 @@ function clerkFrontendApiHost(): string {
 
 export interface Provider {
   name: string;
+  /** Where the app is served. The local provider's tests use `127.0.0.1`, the host of its seeded callback. */
+  appHost: string;
   /** The `iss` of its ID tokens, and the app's `OAUTH2_ISSUER`. */
   issuer: string;
   /** Where its hosted sign-in page lives. */
   signInOrigin: string;
   signInPathPattern: RegExp;
-  /** The app's `ACCOUNT_URL`: the provider's page where a user manages their account. */
+  /** The app's `ACCOUNT_URL`: the provider's page where a user manages their account, if it has one. */
   accountUrl: string;
+  hasAccountPage: boolean;
+  /** The test user's password. */
+  password: () => string;
   /** The test user's sign-in identifier and the email address its ID token carries. */
   identifier: string;
   email: string;
@@ -70,6 +81,9 @@ function clerk(): Provider {
   const email = "migrate-from-clerk+clerk_test@example.com";
   return {
     name: "Clerk",
+    appHost: "localhost",
+    hasAccountPage: true,
+    password: testUserPassword,
     issuer: `https://${host}`,
     signInOrigin: accountPortal,
     signInPathPattern: /^\/sign-in/,
@@ -93,6 +107,9 @@ function udibo(): Provider {
   const origin = issuer ? new URL(issuer).origin : "";
   return {
     name: "Udibo",
+    appHost: "localhost",
+    hasAccountPage: true,
+    password: () => env.UDIBO_TEST_PASSWORD!,
     issuer,
     signInOrigin: origin,
     signInPathPattern: /^\/sign-in/,
@@ -111,4 +128,28 @@ function udibo(): Provider {
   };
 }
 
-export const provider: Provider = providerName === "udibo" ? udibo() : clerk();
+/** The seed the local provider starts from, and the client the app signs in as. */
+export const localSeed = JSON.parse(readFileSync(new URL("./idp.json", import.meta.url), "utf8"));
+
+function local(): Provider {
+  const [user] = localSeed.users;
+  return {
+    name: "the local identity provider",
+    appHost: "127.0.0.1",
+    hasAccountPage: false,
+    password: () => user.password,
+    issuer: LOCAL_ISSUER,
+    signInOrigin: LOCAL_ISSUER,
+    signInPathPattern: /^\/(authorize|login)/,
+    accountUrl: `${LOCAL_ISSUER}/`,
+    identifier: user.username,
+    email: user.claims.email,
+    subjectPattern: new RegExp(`^${user.id}$`),
+    offersSignUp: false,
+    keepsSessionAfterSignOut: true,
+    page: { identifier: "#username", password: "#password", submit: "#sign-in", error: "#sign-in-error" },
+  };
+}
+
+const providers = { clerk, udibo, local };
+export const provider: Provider = providers[providerName]();

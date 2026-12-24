@@ -31,7 +31,8 @@ jobs:
       - run: npm run test:unit
       # Builds without Clerk keys: the app reads them when it serves a request.
       - run: npm run build
-      # Every behaviour test signs in through Clerk, so with no instance
-      # configured this reports each test as skipped. live-instance.yml runs
-      # them.
+      # With no Clerk or Udibo secrets, the behaviour tests sign in through
+      # @udibo/oauth2's local identity provider. live-instance.yml runs them
+      # against Clerk and a Udibo tenant.
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

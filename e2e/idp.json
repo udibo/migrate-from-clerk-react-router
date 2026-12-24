@@ -1,0 +1,24 @@
+{
+  "consent": "auto",
+  "scopesSupported": ["openid", "profile", "email", "offline_access"],
+  "users": [
+    {
+      "id": "user-ada",
+      "username": "ada@example.com",
+      "password": "ada-local-password",
+      "claims": {
+        "name": "Ada Example",
+        "email": "ada@example.com",
+        "email_verified": true
+      }
+    }
+  ],
+  "clients": [
+    {
+      "id": "migrate-from-clerk-local",
+      "secret": "local-provider-secret",
+      "redirectUris": ["http://127.0.0.1/auth/callback"],
+      "grants": ["authorization_code", "refresh_token"]
+    }
+  ]
+}
