@@ -301,13 +301,21 @@ callback URL registered.
 ```sh
 npm run test:unit   # the export converter, against a synthetic Clerk export
 npm run typecheck   # generates the route types, then runs tsc
-npm run test:e2e    # builds the app, then signs in through the Udibo tenant or Clerk instance in Chromium
+npm run test:e2e    # builds the app, then signs in through the chosen identity provider in Chromium
 ```
 
 `npm run test:e2e` builds the app and serves it on port 3000 (set `PORT` for
-another). `E2E_PROVIDER` chooses the identity provider, `udibo` or `clerk`.
-Left unset, the tests use Udibo when every `UDIBO_` variable below is set, and
-Clerk otherwise.
+another). `E2E_PROVIDER` chooses the identity provider, `udibo`, `clerk` or
+`local`. Left unset, the tests use Udibo when every `UDIBO_` variable below is
+set, then Clerk when both Clerk variables are, and otherwise the local provider.
+
+**Against the local provider,** which needs no account and no secrets, the
+tests start `@udibo/oauth2`'s development identity provider
+(`npx udibo-oauth2 idp dev`) on port 9400 (set `E2E_IDP_PORT` for another),
+seeded from `e2e/idp.json` with one synthetic user and the app's client. The
+app is served at `http://127.0.0.1:3000`, the host of the seeded callback. The
+same tests run as against Clerk, except the account link test, because the
+local provider has no account page.
 
 **Against a Udibo tenant,** the tests read `UDIBO_ISSUER`, `UDIBO_CLIENT_ID`,
 `UDIBO_CLIENT_SECRET`, `UDIBO_TEST_USERNAME` and `UDIBO_TEST_PASSWORD` from
@@ -346,8 +354,8 @@ mode, and accepts the code `424242` for it. The setup also asks Clerk for a
 [Testing Token](https://clerk.com/docs/guides/development/testing/overview#testing-tokens),
 which lets an automated browser past Clerk's bot protection.
 
-CI runs `npm run typecheck`, `npm run build` and the skipped
-`npm run test:e2e` on Node 22 and 24 for every push and pull request, with no
+CI runs `npm run typecheck`, `npm run build` and `npm run test:e2e` against
+the local provider on Node 22 and 24 for every push and pull request, with no
 secrets. The **Live instance** workflow runs `npm run test:e2e` against the
 instance weekly and on demand, and reports that it skipped while the secrets
 are missing. Its daily check for a new `@udibo/oauth2` release tests each new
