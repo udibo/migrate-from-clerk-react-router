@@ -439,6 +439,7 @@ each step typed.
 | 1 | 0.85.0 | The instance's OAuth application endpoints and Account Portal; `@clerk/testing` 2.3.9 in the tests only | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47271243965) against the synthetic development instance: the setup and all 8 tests passed |
 | 2 | 0.85.0 | A Udibo tenant on the hosted service, version `15ace310a` | 22, 24 (CI); 26 (local run) | 2026-12-11, local run against a synthetic test tenant: the setup and all 8 tests passed. The **Live instance** workflow runs it once the repository secrets are set |
 | 3 | 0.85.0 | A disposable Udibo tenant on the hosted service, version `f9b2adc91` | 22, 24 (CI); 26 (local run) | 2026-12-14, local run. A real export of the Clerk development instance imported with its bcrypt digest intact. A synthetic Clerk-format record with a bcrypt digest imported, and the app signed in as that user with the original password |
+| After 3 | 0.126.0 | `@udibo/oauth2`'s local identity provider, seeded from `e2e/idp.json` | 22, 24 (CI); 26 (local run) | 2026-12-24, local run: the setup and 7 tests passed; the account link test skips, since the local provider has no account page. The **Live instance** workflow's daily check had already passed 0.126.0 against the Clerk instance |
 
 ## The generated README
 
