@@ -1,14 +1,19 @@
-.DS_Store
+# Local credentials and exports
 .env
-/node_modules/
+.env.*
+!.env.example
+.clerk/
+*.sqlite*
+*.ndjson
 
-# React Router
-/.react-router/
-/build/
-
-# clerk configuration (can include secrets)
-/.clerk/
-
-# Playwright
-/test-results/
-/playwright-report/
+# Development and browser output
+node_modules/
+build/
+.react-router/
+e2e/.data/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+clerk-export.csv
+clerk-users.json

@@ -1,6 +1,6 @@
 # Upstream
 
-The app in this commit is what Clerk's
+The original starting point is what Clerk's
 [React Router quickstart](https://clerk.com/docs/react-router/getting-started/quickstart)
 produces when its manual steps are followed as published. It was rebuilt from
 the documentation, not copied from a repository.
@@ -50,11 +50,30 @@ the first guide leaves to the reader. The second guide's `.env` settings
 (`CLERK_SIGN_IN_URL` and the two fallback redirects) are not committed, like
 the keys.
 
-## Licenses
+## Origins of the historical steps
 
 - `create-react-router`, which generated the app, is published under the MIT
   license (https://github.com/remix-run/react-router). The template it
   downloads comes from https://github.com/remix-run/react-router-templates
   (`default`, at `338a991a4c4d2474ea8d3699cfcd5a77a27c9424` on the day above).
-- The contents of `app/root.tsx`, and of the files in the table above, are
+- The original contents of `app/root.tsx`, and of the files in the table above, are
   code blocks from Clerk's public documentation.
+
+The historical tags are unchanged. On main the agent guidance under
+`.agents/skills/react-router` matches the [MIT-licensed](LICENSE.create-react-router.md)
+`create-react-router@8.5.3` package.
+
+## React Router setup
+
+The [template repository](https://github.com/remix-run/react-router-templates)
+has no license file. The CLI license alone does not establish permission
+to redistribute the starter. This tree uses its own sign-in home page,
+styles and arrow icon in place of the welcome screen, logos and favicon.
+The container and ignore files were written for this app.
+
+The configuration and document layout were written using the
+[MIT-licensed React Router](https://github.com/remix-run/react-router/blob/main/LICENSE.md)
+documentation for [installation](https://reactrouter.com/start/framework/installation),
+[SSR](https://reactrouter.com/api/framework-conventions/react-router.config.ts),
+[root layouts](https://reactrouter.com/api/framework-conventions/root.tsx)
+and [route types](https://reactrouter.com/explanation/type-safety).

@@ -1,22 +1,15 @@
-FROM node:24-alpine AS development-dependencies-env
-COPY . /app
-WORKDIR /app
+FROM node:24-slim AS compile
+WORKDIR /srv
+COPY package*.json ./
 RUN npm ci
+COPY . .
+RUN npm run build && npm prune --omit=dev
 
-FROM node:24-alpine AS production-dependencies-env
-COPY ./package.json package-lock.json /app/
-WORKDIR /app
-RUN npm ci --omit=dev
-
-FROM node:24-alpine AS build-env
-COPY . /app/
-COPY --from=development-dependencies-env /app/node_modules /app/node_modules
-WORKDIR /app
-RUN npm run build
-
-FROM node:24-alpine
-COPY ./package.json package-lock.json /app/
-COPY --from=production-dependencies-env /app/node_modules /app/node_modules
-COPY --from=build-env /app/build /app/build
-WORKDIR /app
-CMD ["npm", "run", "start"]
+FROM node:24-slim
+WORKDIR /srv
+ENV NODE_ENV=production
+COPY --from=compile /srv/build build/
+COPY --from=compile /srv/node_modules node_modules/
+COPY package.json ./
+USER node
+CMD ["npm", "start"]
