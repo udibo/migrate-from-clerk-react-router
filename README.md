@@ -249,8 +249,8 @@ the tenant's dashboard import accepts.
 - **Phone numbers, extra email addresses and `created_at`.** The import has no
   field for them.
 - **Digests from other hashers** (`argon2`, `scrypt_firebase`, `phpass`, …).
-  The tenant refuses those records unless you choose to import them without a
-  password. Those users then sign in with an emailed code, a social account or
+  The converter counts those digests and omits them from the records. Check
+  that each affected user can sign in with an emailed code, a social account or
   "Forgot password?".
 - **The Clerk user ID.** An app that stored `user_…` IDs needs to map them to
   the new subjects, for example by email address. This app stores nothing per
