@@ -17,6 +17,13 @@ exactly what that step changes.
 | `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service |
 | `step-3-user-import` | Users imported from Clerk into Udibo |
 
+On `main`, the app uses `@udibo/oauth2` 0.133.0. For a local run, see
+[Test](#test) and set `E2E_PROVIDER=local`. The older step 1–3 tags use
+0.85.0 and have no local browser harness. On those tags, after building,
+use `node ./build/server/index.js` with the environment described in
+[Run it](#run-it). Their start script still calls the removed
+`react-router-serve` binary.
+
 ## Step 0: the quickstart app
 
 Clerk's quickstart repository has no license, so this app was rebuilt from
@@ -195,8 +202,8 @@ What changed is the tests: they now run against either provider, chosen by
 
 ## Step 3: move the users
 
-Step 3 brings Clerk's users to the Udibo tenant, with their passwords, so
-nobody has to reset one. The app does not change. What is new is
+Step 3 brings Clerk's users to the Udibo tenant, with their passwords, where
+the destination supports the exported hash. The app does not change. What is new is
 `scripts/clerk-to-udibo.ts`, which turns Clerk's user export into a file that
 the tenant's dashboard import accepts.
 
@@ -242,8 +249,8 @@ the tenant's dashboard import accepts.
 - **Phone numbers, extra email addresses and `created_at`.** The import has no
   field for them.
 - **Digests from other hashers** (`argon2`, `scrypt_firebase`, `phpass`, …).
-  The tenant refuses those records unless you choose to import them without a
-  password. Those users then sign in with an emailed code, a social account or
+  The converter counts those digests and omits them from the records. Check
+  that each affected user can sign in with an emailed code, a social account or
   "Forgot password?".
 - **The Clerk user ID.** An app that stored `user_…` IDs needs to map them to
   the new subjects, for example by email address. This app stores nothing per
@@ -287,7 +294,7 @@ instead, use a Clerk instance set up as in
 
 ```sh
 npm ci
-cp .env.example .env   # then fill in the issuer, the OAuth application's client ID and secret, and ACCOUNT_URL
+cp .env.example .env   # fill in the OAuth settings and ACCOUNT_URL and set APP_ORIGIN=http://localhost:5173
 npm run dev            # the app on http://localhost:5173
 ```
 
@@ -432,6 +439,12 @@ the tests, and records no Playwright trace in CI, since a trace includes what
 each step typed.
 
 ## Tested with
+
+On 2026-12-26, Node 26 with 0.133.0 passed type checking, the build, five
+converter tests and eight local Playwright checks including setup. The account
+link requires a hosted provider. The [scheduled run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/51954431016)
+passed all nine checks with 0.133.0 on Clerk. The Udibo job skipped because
+its tenant settings were missing.
 
 | Step | `@udibo/oauth2` | Identity provider | Node.js | Last live run |
 | --- | --- | --- | --- | --- |

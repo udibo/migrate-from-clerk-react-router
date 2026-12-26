@@ -5,7 +5,7 @@
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
-    "start": "react-router-serve ./build/server/index.js",
+    "start": "node ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
     "test:e2e": "playwright test",
     "test:unit": "node --test scripts/*.test.ts"
@@ -13,7 +13,7 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@react-router/node": "8.5.3",
-    "@udibo/oauth2": "0.126.0",
+    "@udibo/oauth2": "0.133.0",
     "hono": "4.13.23",
     "isbot": "5.2.4",
     "react": "19.3.1",
