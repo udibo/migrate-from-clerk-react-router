@@ -1,18 +1,6 @@
 name: Live instance
 
-# Runs the browser tests against each identity provider: the Clerk
-# development instance and the Udibo test tenant. Both hold synthetic users
-# only. Their settings come from the repository's secrets; see "Set up the
-# Clerk instance" and "Set up the Udibo tenant" in the README. A provider
-# without them reports that it skipped and passes.
-#
-# The weekly run (Mondays) and a manual run test what package.json pins. On
-# the other days the job runs only once the app depends on @udibo/oauth2 and
-# npm names a newer release that has not yet passed here, and tests that
-# release. Against Clerk, the test server registers an OAuth application for
-# each run with the Secret Key and deletes it afterwards; against Udibo it uses
-# the tenant's application.
-
+# Hosted Udibo is disabled. Keep the Clerk release schedule separate from CI.
 on:
   workflow_dispatch:
   schedule:
@@ -26,57 +14,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    name: Test against ${{ matrix.provider }}
+  udibo:
+    name: Test against udibo (disabled)
+    if: false
+    permissions: {}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        provider: [clerk, udibo]
-    env:
-      E2E_PROVIDER: ${{ matrix.provider }}
     steps:
-      # The secrets reach only this step and the test step, never npm ci's
-      # install scripts.
-      - name: Check the provider is configured
-        id: configured
-        env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ matrix.provider == 'clerk' && secrets.VITE_CLERK_PUBLISHABLE_KEY || '' }}
-          CLERK_SECRET_KEY: ${{ matrix.provider == 'clerk' && secrets.CLERK_SECRET_KEY || '' }}
-          UDIBO_ISSUER: ${{ matrix.provider == 'udibo' && secrets.UDIBO_ISSUER || '' }}
-          UDIBO_CLIENT_ID: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_ID || '' }}
-          UDIBO_CLIENT_SECRET: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_SECRET || '' }}
-          UDIBO_TEST_USERNAME: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_USERNAME || '' }}
-          UDIBO_TEST_PASSWORD: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_PASSWORD || '' }}
-        run: |
-          if [ "$E2E_PROVIDER" = "udibo" ]; then
-            required="UDIBO_ISSUER UDIBO_CLIENT_ID UDIBO_CLIENT_SECRET UDIBO_TEST_USERNAME UDIBO_TEST_PASSWORD"
-          else
-            required="VITE_CLERK_PUBLISHABLE_KEY CLERK_SECRET_KEY"
-          fi
-          missing=""
-          for name in $required; do
-            if [ -z "${!name}" ]; then missing="$missing $name"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::notice title=Live $E2E_PROVIDER skipped::No $E2E_PROVIDER provider is configured (missing:$missing). Add the repository secrets listed in the README."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.configured.outputs.ready == 'true'
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - run: exit 1
+
+  plan:
+    name: Select Clerk release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true' }}
+      candidate: ${{ steps.release.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
-      - if: steps.configured.outputs.ready == 'true'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-          cache: npm
       - name: Choose the @udibo/oauth2 release to test
         id: release
-        if: steps.configured.outputs.ready == 'true'
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -105,7 +63,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .oauth2-release-tested
-          key: live-${{ matrix.provider }}-udibo-oauth2-${{ steps.release.outputs.candidate }}
+          key: live-clerk-udibo-oauth2-${{ steps.release.outputs.candidate }}
           lookup-only: true
       - name: Test the newer release unless it already passed
         id: candidate
@@ -115,37 +73,53 @@ jobs:
           HIT: ${{ steps.tested.outputs.cache-hit }}
         run: |
           if [ "$HIT" = "true" ]; then
-            echo "@udibo/oauth2 $VERSION already passed against $E2E_PROVIDER; nothing to test today."
+            echo "@udibo/oauth2 $VERSION already passed against Clerk; nothing to test today."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "::notice title=New @udibo/oauth2::Testing $VERSION, newer than the pinned release."
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true'
-        run: npm ci
-      - if: steps.candidate.outputs.run == 'true'
+
+  test:
+    name: Test against clerk
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      E2E_PROVIDER: clerk
+    steps:
+      - name: Require both Clerk settings
         env:
-          VERSION: ${{ steps.release.outputs.candidate }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+        run: |
+          : "${VITE_CLERK_PUBLISHABLE_KEY:?Missing VITE_CLERK_PUBLISHABLE_KEY}"
+          : "${CLERK_SECRET_KEY:?Missing CLERK_SECRET_KEY}"
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - if: needs.plan.outputs.candidate != ''
+        env:
+          VERSION: ${{ needs.plan.outputs.candidate }}
         run: npm install --no-save "@udibo/oauth2@$VERSION"
-      - if: steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true'
-        run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
         env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ matrix.provider == 'clerk' && secrets.VITE_CLERK_PUBLISHABLE_KEY || '' }}
-          CLERK_SECRET_KEY: ${{ matrix.provider == 'clerk' && secrets.CLERK_SECRET_KEY || '' }}
-          UDIBO_ISSUER: ${{ matrix.provider == 'udibo' && secrets.UDIBO_ISSUER || '' }}
-          UDIBO_CLIENT_ID: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_ID || '' }}
-          UDIBO_CLIENT_SECRET: ${{ matrix.provider == 'udibo' && secrets.UDIBO_CLIENT_SECRET || '' }}
-          UDIBO_TEST_USERNAME: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_USERNAME || '' }}
-          UDIBO_TEST_PASSWORD: ${{ matrix.provider == 'udibo' && secrets.UDIBO_TEST_PASSWORD || '' }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       - name: Record that this release passed
-        if: steps.candidate.outputs.run == 'true'
+        if: needs.plan.outputs.candidate != ''
         env:
-          VERSION: ${{ steps.release.outputs.candidate }}
+          VERSION: ${{ needs.plan.outputs.candidate }}
         run: echo "$VERSION" > .oauth2-release-tested
-      - if: steps.candidate.outputs.run == 'true'
+      - if: needs.plan.outputs.candidate != ''
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .oauth2-release-tested
-          key: live-${{ matrix.provider }}-udibo-oauth2-${{ steps.release.outputs.candidate }}
+          key: live-clerk-udibo-oauth2-${{ needs.plan.outputs.candidate }}

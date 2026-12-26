@@ -26,13 +26,15 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - run: node --test .github/scripts/oauth2.test.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:unit
       # Builds without Clerk keys: the app reads them when it serves a request.
       - run: npm run build
       # With no Clerk or Udibo secrets, the behaviour tests sign in through
-      # @udibo/oauth2's local identity provider. live-instance.yml runs them
-      # against Clerk and a Udibo tenant.
+      # @udibo/oauth2 local identity provider. Hosted checks are separate.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          E2E_PROVIDER: local

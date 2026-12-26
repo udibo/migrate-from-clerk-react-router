@@ -107,6 +107,10 @@ compared with:
 
 ## Step 1: `@udibo/oauth2`, still signing in through Clerk
 
+On tags 1–3, export the settings in [Run it](#run-it), then run
+`npm ci`, `npm run build` and `node ./build/server/index.js`. The tagged
+`npm start` calls a binary that step 1 removed.
+
 Step 1 removes `@clerk/react-router` and signs in with
 [`@udibo/oauth2`](https://github.com/udibo/oauth2) 0.85.0 instead. Clerk stays
 the identity provider. The app becomes a confidential OAuth 2.0 client of the
@@ -180,7 +184,7 @@ is empty. The four values from step 1 now name the tenant:
 | `ACCOUNT_URL` | The Account Portal's `/user` page | The tenant's `/profile` page |
 
 What changed is the tests: they now run against either provider, chosen by
-`E2E_PROVIDER` ([Test](#test)), and the **Live instance** workflow runs both.
+`E2E_PROVIDER` ([Test](#test)), and the **Live instance** workflow tests Clerk only.
 
 ### What changes for the user and the developer
 
@@ -361,12 +365,16 @@ mode, and accepts the code `424242` for it. The setup also asks Clerk for a
 [Testing Token](https://clerk.com/docs/guides/development/testing/overview#testing-tokens),
 which lets an automated browser past Clerk's bot protection.
 
-CI runs `npm run typecheck`, `npm run build` and `npm run test:e2e` against
-the local provider on Node 22 and 24 for every push and pull request, with no
-secrets. The **Live instance** workflow runs `npm run test:e2e` against the
-instance weekly and on demand, and reports that it skipped while the secrets
-are missing. Its daily check for a new `@udibo/oauth2` release tests each new
-release once.
+On pull requests and pushes to main, Node 22 and 24 run type checking, the
+converter unit tests, the build and local Playwright tests. Local coverage
+includes redirects, wrong passwords, the protected profile, session cookies,
+CSRF and sign-out. It excludes the hosted account link, tenant configuration
+and real provider sessions.
+
+The separate **Live instance** workflow checks Clerk weekly, on demand and
+on new releases. With no new release the test job skips. Missing Clerk
+settings fail a scheduled test. The hosted Udibo job is disabled, even if
+settings are added. A local pass says nothing about hosted Udibo.
 
 ## Set up the Udibo tenant
 
@@ -387,7 +395,7 @@ through the Management API:
    challenge, so turn it off under **Sign-in** → **Protection** → **Bot
    protection**. Do this only on a tenant that holds synthetic users.
 
-Then add these **repository secrets**:
+For a separate tenant test, supply these environment variables:
 
 | Secret | Value |
 | --- | --- |
@@ -450,7 +458,7 @@ its tenant settings were missing.
 | --- | --- | --- | --- | --- |
 | 0 | not used | `@clerk/react-router` 3.7.11, `@clerk/clerk-js` 6.50.1 (served by the instance), Frontend API version 2026-11-18 | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47268488780) against the synthetic development instance: the setup and all 8 tests passed |
 | 1 | 0.85.0 | The instance's OAuth application endpoints and Account Portal; `@clerk/testing` 2.3.9 in the tests only | 22, 24 (CI); 24 (live run) | 2026-12-04, [manual run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/47271243965) against the synthetic development instance: the setup and all 8 tests passed |
-| 2 | 0.85.0 | A Udibo tenant on the hosted service, version `15ace310a` | 22, 24 (CI); 26 (local run) | 2026-12-11, local run against a synthetic test tenant: the setup and all 8 tests passed. The **Live instance** workflow runs it once the repository secrets are set |
+| 2 | 0.85.0 | A Udibo tenant on the hosted service, version `15ace310a` | 22, 24 (CI); 26 (local run) | 2026-12-11, local run against a synthetic test tenant: the setup and all 8 tests passed. The hosted Udibo job is now disabled |
 | 3 | 0.85.0 | A disposable Udibo tenant on the hosted service, version `f9b2adc91` | 22, 24 (CI); 26 (local run) | 2026-12-14, local run. A real export of the Clerk development instance imported with its bcrypt digest intact. A synthetic Clerk-format record with a bcrypt digest imported, and the app signed in as that user with the original password |
 | After 3 | 0.126.0 | `@udibo/oauth2`'s local identity provider, seeded from `e2e/idp.json` | 22, 24 (CI); 26 (local run) | 2026-12-24, local run: the setup and 7 tests passed; the account link test skips, since the local provider has no account page. The **Live instance** workflow's daily check had already passed 0.126.0 against the Clerk instance |
 
