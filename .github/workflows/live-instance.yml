@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true' }}
+      run: ${{ steps.settings.outputs.ready == 'true' }}
       candidate: ${{ steps.release.outputs.candidate }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -79,6 +79,20 @@ jobs:
             echo "::notice title=New @udibo/oauth2::Testing $VERSION, newer than the pinned release."
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check whether Clerk can be tested
+        id: settings
+        if: steps.release.outputs.run == 'true' || steps.candidate.outputs.run == 'true'
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+        run: |
+          if [[ -z "$VITE_CLERK_PUBLISHABLE_KEY" || -z "$CLERK_SECRET_KEY" ]]; then
+            echo "Clerk not tested — required settings unavailable." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Clerk not tested — required settings unavailable."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
 
   test:
     name: Test against clerk
@@ -89,13 +103,6 @@ jobs:
     env:
       E2E_PROVIDER: clerk
     steps:
-      - name: Require both Clerk settings
-        env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-        run: |
-          : "${VITE_CLERK_PUBLISHABLE_KEY:?Missing VITE_CLERK_PUBLISHABLE_KEY}"
-          : "${CLERK_SECRET_KEY:?Missing CLERK_SECRET_KEY}"
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
