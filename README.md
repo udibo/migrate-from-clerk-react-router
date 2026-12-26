@@ -216,17 +216,22 @@ the tenant's dashboard import accepts.
    the export history. Clerk may ask you to verify your identity first. Only
    this export carries password digests. The Backend API and
    `clerk migrate export` leave them out.
-2. **Optionally, add what only the Backend API has.** The CSV has no social
-   accounts and no metadata. To keep them, also save the JSON from
-   `clerk migrate export clerk` or from paging `GET /v1/users`.
-3. **Convert.**
+2. **Check account restrictions.** Use the converter on main. The historical
+   step 3 tag omits bans and locks. Page through `GET /v1/users` and save the
+   complete array as `clerk-users.json`. Verify both boolean fields, `banned`
+   and `locked`, for each unique CSV ID. Resolve unknowns or duplicates in
+   Clerk before retrying. Never fill gaps with false.
+3. **Convert in a private directory.**
 
    ```sh
-   node scripts/clerk-to-udibo.ts clerk-export.csv > users.ndjson
+   umask 077
    node scripts/clerk-to-udibo.ts clerk-export.csv --users=clerk-users.json > users.ndjson
    ```
 
-   It prints, as counts that name no user, what it left out.
+   Stop on any error. Either flag disables the account while keeping its
+   address reserved. Compare the moving, disabled and passwordless counts
+   with the preview. Reconcile skipped duplicates before confirming because
+   an existing account can remain active.
 4. **Import.** In the tenant's dashboard, open **Users** → **More ways to
    add** → **Import users**, choose `users.ndjson`, review the preview and
    confirm. An owner of the tenant runs
@@ -238,6 +243,7 @@ the tenant's dashboard import accepts.
 | Clerk export | Udibo import record |
 | --- | --- |
 | `primary_email_address` | `email`, lower-cased |
+| `banned` or `locked` true in matching JSON | `disabled: true` |
 | that address in `verified_email_addresses` | `emailVerified: true` |
 | `username`, `first_name`, `last_name` | `username`, `firstName`, `lastName` |
 | `password_digest` with `password_hasher` `bcrypt`, `pbkdf2_sha256_django` or `pbkdf2_sha1_django` | `legacyCredential`. The tenant checks it at the user's first sign-in and then rehashes the password |
