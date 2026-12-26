@@ -378,8 +378,9 @@ CSRF and sign-out. It excludes the hosted account link, tenant configuration
 and real provider sessions.
 
 The separate **Live instance** workflow checks Clerk weekly, on demand and
-on new releases. With no new release the test job skips. Missing Clerk
-settings fail a scheduled test. The hosted Udibo job is disabled, even if
+on new releases. With no new release the test job skips. When a test is due,
+if either Clerk setting is missing the summary says “Clerk not tested”
+and the browser job skips. The hosted Udibo job is disabled, even if
 settings are added. A local pass says nothing about hosted Udibo.
 
 ## Set up the Udibo tenant
