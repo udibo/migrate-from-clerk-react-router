@@ -15,7 +15,7 @@ exactly what that step changes.
 | `step-0-upstream` | The quickstart app: `@clerk/react-router` and Clerk |
 | `step-1-udibo-package` | `@udibo/oauth2`, still against Clerk |
 | `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service |
-| `step-3-user-import` | Users imported from Clerk into Udibo |
+| `step-3-user-import` | Users imported from Clerk into Udibo. Don't use its script for a real move: see [Step 3](#step-3-move-the-users) |
 
 On `main`, the app uses `@udibo/oauth2` 0.137.1. For a local run, see
 [Test](#test) and set `E2E_PROVIDER=local`. The older step 1–3 tags use
@@ -226,11 +226,11 @@ Udibo's guide has the current steps:
    for each of them, including any who were skipped, refused or left out.
 4. **Delete both files.**
 
-**Don't upload a file made by the `step-3-user-import` tag's converter.** That
-tag is the first version of this step, a script called
-`scripts/clerk-to-udibo.ts`. It leaves out who is banned or locked. Later
-versions added those two but never read `deprovisioned`, so the script is no
-longer on `main`.
+**Don't upload a file made by any version of this repository's converter**,
+`scripts/clerk-to-udibo.ts`. The one in the `step-3-user-import` tag leaves out
+who is banned or locked. Later versions on `main` added those two but never read
+`deprovisioned`, so someone you removed could sign in. The script is no longer on
+`main`.
 
 ### What does not come across
 
@@ -240,6 +240,8 @@ longer on `main`.
   address and sets up a new authenticator.
 - **Phone numbers, extra email addresses and `created_at`.** The import has no
   field for them.
+- **Social accounts other than Google, GitHub, Discord and Apple**, and any whose
+  address Clerk had not verified.
 - **Passwords Udibo cannot check**, such as `scrypt_firebase` and `phpass`. The
   owner chooses whether to refuse those people or import them without a password.
 - **The Clerk user ID as the subject.** Each user gets a new UUID as `sub`, and
