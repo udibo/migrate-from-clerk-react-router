@@ -29,7 +29,6 @@ jobs:
       - run: node --test .github/scripts/oauth2.test.mjs
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run test:unit
       # Builds without Clerk keys: the app reads them when it serves a request.
       - run: npm run build
       # With no Clerk or Udibo secrets, the behaviour tests sign in through

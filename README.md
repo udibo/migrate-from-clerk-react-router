@@ -15,9 +15,9 @@ exactly what that step changes.
 | `step-0-upstream` | The quickstart app: `@clerk/react-router` and Clerk |
 | `step-1-udibo-package` | `@udibo/oauth2`, still against Clerk |
 | `step-2-udibo-idp` | `@udibo/oauth2` against Udibo's hosted identity service |
-| `step-3-user-import` | Users imported from Clerk into Udibo |
+| `step-3-user-import` | Users imported from Clerk into Udibo. Don't use its script for a real move: see [Step 3](#step-3-move-the-users) |
 
-On `main`, the app uses `@udibo/oauth2` 0.133.0. For a local run, see
+On `main`, the app uses `@udibo/oauth2` 0.137.1. For a local run, see
 [Test](#test) and set `E2E_PROVIDER=local`. The older step 1–3 tags use
 0.85.0 and have no local browser harness. On those tags, after building,
 use `node ./build/server/index.js` with the environment described in
@@ -207,64 +207,46 @@ What changed is the tests: they now run against either provider, chosen by
 ## Step 3: move the users
 
 Step 3 brings Clerk's users to the Udibo tenant, with their passwords, where
-the destination supports the exported hash. The app does not change. What is new is
-`scripts/clerk-to-udibo.ts`, which turns Clerk's user export into a file that
-the tenant's dashboard import accepts.
+the destination supports the exported hash. The app does not change.
 
-1. **Export from Clerk.** In the Clerk Dashboard, open the instance's
-   _Settings → User exports_, choose **Export users**, and download the CSV from
-   the export history. Clerk may ask you to verify your identity first. Only
-   this export carries password digests. The Backend API and
-   `clerk migrate export` leave them out.
-2. **Check account restrictions.** Use the converter on main. The historical
-   step 3 tag omits bans and locks. Page through `GET /v1/users` and save the
-   complete array as `clerk-users.json`. Verify both boolean fields, `banned`
-   and `locked`, for each unique CSV ID. Resolve unknowns or duplicates in
-   Clerk before retrying. Never fill gaps with false.
-3. **Convert in a private directory.**
+Udibo's dashboard reads Clerk's own two files, so a real move needs no script.
+Udibo's guide has the current steps:
+[Clerk exports](https://www.udibo.com/docs/identity/user-import#clerk-exports).
 
-   ```sh
-   umask 077
-   node scripts/clerk-to-udibo.ts clerk-export.csv --users=clerk-users.json > users.ndjson
-   ```
+1. **Make both files.** The CSV from the Clerk Dashboard's
+   _Settings → User exports_ has the password digests. The user list from
+   Clerk's Backend API says who is banned, locked or deprovisioned, and holds
+   social accounts and metadata. Neither file is enough on its own when people
+   have passwords. Keep both private and outside this repository.
+2. **Import.** In the tenant's dashboard, an owner opens **Users** → **More ways
+   to add** → **Import users**, chooses the CSV and adds the list when the page
+   asks.
+3. **Check the preview before confirming.** Anyone banned, locked or
+   deprovisioned arrives disabled, which keeps their address reserved. Account
+   for each of them, including any who were skipped, refused or left out.
+4. **Delete both files.**
 
-   Stop on any error. Either flag disables the account while keeping its
-   address reserved. Compare the moving, disabled and passwordless counts
-   with the preview. Reconcile skipped duplicates before confirming because
-   an existing account can remain active.
-4. **Import.** In the tenant's dashboard, open **Users** → **More ways to
-   add** → **Import users**, choose `users.ndjson`, review the preview and
-   confirm. An owner of the tenant runs
-   the import; see Udibo's
-   [user import guide](https://www.udibo.com/docs/identity/user-import).
-
-### What each Clerk column becomes
-
-| Clerk export | Udibo import record |
-| --- | --- |
-| `primary_email_address` | `email`, lower-cased |
-| `banned` or `locked` true in matching JSON | `disabled: true` |
-| that address in `verified_email_addresses` | `emailVerified: true` |
-| `username`, `first_name`, `last_name` | `username`, `firstName`, `lastName` |
-| `password_digest` with `password_hasher` `bcrypt`, `pbkdf2_sha256_django` or `pbkdf2_sha1_django` | `legacyCredential`. The tenant checks it at the user's first sign-in and then rehashes the password |
-| `external_accounts[]` from the JSON | `identities[]`, with the provider's `oauth_` prefix removed (`oauth_google` → `google`) |
-| `public_metadata` from the JSON | `metadata` |
-| `id` | Nothing. Udibo gives each user a new UUID as `sub` |
+**Don't upload a file made by any version of this repository's converter**,
+`scripts/clerk-to-udibo.ts`. The one in the `step-3-user-import` tag leaves out
+who is banned or locked. Later versions on `main` added those two but never read
+`deprovisioned`, so someone you removed could sign in. The script is no longer on
+`main`.
 
 ### What does not come across
 
 - **Clerk sessions.** Everyone signs in again after the switch.
-- **Authenticator apps and backup codes.** The export carries `totp_secret`
-  and `backup_codes`, but the import takes neither, so users enroll again.
+- **Authenticator apps and backup codes.** Someone who used a second factor
+  signs in with their old password, enters a code sent to their verified email
+  address and sets up a new authenticator.
 - **Phone numbers, extra email addresses and `created_at`.** The import has no
   field for them.
-- **Digests from other hashers** (`argon2`, `scrypt_firebase`, `phpass`, …).
-  The converter counts those digests and omits them from the records. Check
-  that each affected user can sign in with an emailed code, a social account or
-  "Forgot password?".
-- **The Clerk user ID.** An app that stored `user_…` IDs needs to map them to
-  the new subjects, for example by email address. This app stores nothing per
-  user, so it needs no mapping.
+- **Social accounts other than Google, GitHub, Discord and Apple**, and any whose
+  address Clerk had not verified.
+- **Passwords Udibo cannot check**, such as `scrypt_firebase` and `phpass`. The
+  owner chooses whether to refuse those people or import them without a password.
+- **The Clerk user ID as the subject.** Each user gets a new UUID as `sub`, and
+  the old ID is kept in `metadata.clerk.id`. An app that stored `user_…` IDs maps
+  them from there. This app stores nothing per user, so it needs no mapping.
 
 ## Switch a live app over
 
@@ -316,7 +298,6 @@ callback URL registered.
 ## Test
 
 ```sh
-npm run test:unit   # the export converter, against a synthetic Clerk export
 npm run typecheck   # generates the route types, then runs tsc
 npm run test:e2e    # builds the app, then signs in through the chosen identity provider in Chromium
 ```
@@ -372,7 +353,7 @@ mode, and accepts the code `424242` for it. The setup also asks Clerk for a
 which lets an automated browser past Clerk's bot protection.
 
 On pull requests and pushes to main, Node 22 and 24 run type checking, the
-converter unit tests, the build and local Playwright tests. Local coverage
+build and local Playwright tests. Local coverage
 includes redirects, wrong passwords, the protected profile, session cookies,
 CSRF and sign-out. It excludes the hosted account link, tenant configuration
 and real provider sessions.
@@ -455,8 +436,8 @@ each step typed.
 
 ## Tested with
 
-On 2026-12-26, Node 26 with 0.133.0 passed type checking, the build, five
-converter tests and eight local Playwright checks including setup. The account
+On 2026-12-26, Node 26 with 0.133.0 passed type checking, the build, the
+converter tests `main` had then and eight local Playwright checks including setup. The account
 link requires a hosted provider. The [scheduled run](https://github.com/udibo/migrate-from-clerk-react-router/actions/runs/51954431016)
 passed all nine checks with 0.133.0 on Clerk. The Udibo job skipped because
 its tenant settings were missing.
